@@ -5583,16 +5583,22 @@ function tidyProse(text) {
   return result.join("\n");
 }
 
-const CIRCLED_MAP = { "①": "1", "②": "2", "③": "3", "④": "4", "⑤": "5" };
+const CIRCLED_MAP = { "①": "1", "②": "2", "③": "3", "④": "4", "⑤": "5", "⑥": "6" };
+
+const SHADOW_CHAR_MAP = {
+  "\u0391": "A", "\u0410": "A",
+  "\u0392": "B", "\u0412": "B",
+  "\u0421": "C",
+  "\u0395": "E", "\u0415": "E",
+  "\u0430": "a", "\u0435": "e", "\u0441": "c",
+  "\uFF21": "A", "\uFF22": "B", "\uFF23": "C", "\uFF24": "D", "\uFF25": "E", "\uFF26": "F",
+  "\uFF41": "a", "\uFF42": "b", "\uFF43": "c", "\uFF44": "d", "\uFF45": "e", "\uFF46": "f",
+  "\uFF11": "1", "\uFF12": "2", "\uFF13": "3", "\uFF14": "4", "\uFF15": "5", "\uFF16": "6",
+  "\uFF08": "(", "\uFF09": ")", "\uFF0E": ".", "\uFF1A": ":"
+};
 
 function normalizeHomoglyphs(str) {
-  return (str || "").replace(/[\u0391\u0410\u0392\u0412\u0421\u0395\u0415]/g, (ch) => {
-    if (ch === "\u0391" || ch === "\u0410") return "A";
-    if (ch === "\u0392" || ch === "\u0412") return "B";
-    if (ch === "\u0421") return "C";
-    if (ch === "\u0395" || ch === "\u0415") return "E";
-    return ch;
-  });
+  return (str || "").replace(/[\u0391\u0410\u0392\u0412\u0421\u0395\u0415\u0430\u0435\u0441\uFF21-\uFF26\uFF41-\uFF46\uFF11-\uFF16\uFF08\uFF09\uFF0E\uFF1A]/g, ch => SHADOW_CHAR_MAP[ch] || ch);
 }
 
 function stripTrailingSectionHeaders(text) {
@@ -5618,7 +5624,7 @@ function detectAnswerKeyPages(pageTexts) {
   let curMap = null;
 
   const headingRe = /(?:^|\n)\s*(?:정답(?:\s*표|\s*지|\s*[-–—]?\s*\d*)?|해답(?:\s*표)?|Answer\s*Key|Answers)\b[^\n]*/gi;
-  const pairRe = /(?:^|[\s|│┃,;])(?:Q\.?\s*|NO\.?\s*|#)?(\d{1,4})\s*[:：.)]\s*([A-F](?:\s*[,/]\s*[A-F])*|[①②③④⑤](?:\s*[,/]\s*[①②③④⑤])*|[1-5](?:\s*[,/]\s*[1-5])*|[가나다라마](?:\s*[,/]\s*[가나다라마])*)(?=$|[\s|│┃,;])/gi;
+  const pairRe = /(?:^|[\s|│┃,;])(?:Q\.?\s*|NO\.?\s*|#)?(\d{1,4})\s*[:：.)]\s*([A-F](?:\s*[,/]\s*[A-F])*|[①②③④⑤⑥](?:\s*[,/]\s*[①②③④⑤⑥])*|[1-6](?:\s*[,/]\s*[1-6])*|[가나다라마](?:\s*[,/]\s*[가나다라마])*)(?=$|[\s|│┃,;])/gi;
 
   for (const pt of pageTexts) {
     const txt = normalizeHomoglyphs(pt.clean);
@@ -5664,49 +5670,254 @@ function detectAnswerKeyPages(pageTexts) {
   return { ansPageNums, answerMaps };
 }
 
-function matchQuestionOptions(beforeAns) {
-  const norm = beforeAns.replace(
-    /(^|\n)([\u0391\u0410\u0392\u0412\u0421\u0395\u0415])(?=[.):：\s])/g,
-    (_, p1, p2) => p1 + normalizeHomoglyphs(p2)
-  );
+const OPT_SEQS = {
+  ALPHA: ["A", "B", "C", "D", "E", "F"],
+  NUM: ["1", "2", "3", "4", "5", "6"],
+  CIRCLED: ["1", "2", "3", "4", "5", "6"],
+  KOR: ["가", "나", "다", "라", "마"]
+};
 
-  // 1. Line-start A. / A) (dot requires space; ')' works with or without space)
-  let ms = Array.from(norm.matchAll(/(?:^|\n)([A-F])(?:\.\s+|\)\s*(?=\S))/g));
-  if (ms.length >= 2) return { optMode: "ALPHA", optMatches: ms, normText: norm };
+const ALPHA_PROSE_PREFIX_RE = /\b(?:Cluster|Node|Site|Drive|Disk|Volume|Port|Host|SVM|Switch|Controller|Pool|Aggregate|Type|Class|Option|Group|Part|Section|Table|Figure|Exhibit|Step|Tier|Series|Grade|Plex|Path|Server|Client|NetApp|ONTAP|SAN|NAS|LUN|LIF|VLAN|IPspace|Protocol|Mode|Level|Version|Phase|Case|Item|Rule|Policy|User|Admin|Backup|Mirror|SnapMirror|Appendix|Plan|Zone|Rack)\s+$/i;
+const NUM_PROSE_PREFIX_RE = /(?:\b(?:Step|Phase|Part|Section|Chapter|Domain|Version|ONTAP|RAID|SMB|NFSv?|SNMPv?|v|Tier|Level|Node|Port|Disk|Shelf|Cluster|Figure|Table|Exhibit|Q|NO|No|LUN|SVM|Vol|VLAN)|제)\s*$/i;
 
-  // 2. Line-start A: / A：
-  ms = Array.from(norm.matchAll(/(?:^|\n)([A-F])[:：]\s*(?=\S)/g));
-  if (ms.length >= 2) return { optMode: "ALPHA", optMatches: ms, normText: norm };
+// Note: Regexes intentionally never consume trailing whitespace (lookahead only)
+// so adjacent inline tokens like "(RAID 1) 2)" never eat the space before "2)".
+const OPTION_FORMAT_SPECS = [
+  // Line-start formats (vertical lists)
+  { id: "ALPHA_DOT_LINE", mode: "ALPHA", pat: /(?:^|\n)[ \t]*([A-F])\.(?=\s+\S)/g, closeParen: false, dot: true, colon: false, lineOnly: true, bonus: 12 },
+  { id: "ALPHA_PAREN_LINE", mode: "ALPHA", pat: /(?:^|\n)[ \t]*([A-F])\)(?=\s*[^\s,;?!.\])}])/g, closeParen: true, dot: false, colon: false, lineOnly: true, bonus: 12 },
+  { id: "ALPHA_MIXED_LINE", mode: "ALPHA", pat: /(?:^|\n)[ \t]*([A-F])(?:\.(?=\s+\S)|\)(?=\s*[^\s,;?!.\])}]))/g, closeParen: true, dot: true, colon: false, lineOnly: true, bonus: 9 },
+  { id: "ALPHA_COLON_LINE", mode: "ALPHA", pat: /(?:^|\n)[ \t]*([A-F]):(?=\s*\S)/g, closeParen: false, dot: false, colon: true, lineOnly: true, bonus: 7 },
+  { id: "ALPHA_BOTH_PAREN_LINE", mode: "ALPHA", pat: /(?:^|\n)[ \t]*\(([A-Fa-f])\)(?=\s*\S)/g, closeParen: false, dot: false, colon: false, lineOnly: true, bonus: 13 },
+  { id: "ALPHA_LOWER_PAREN_LINE", mode: "ALPHA", pat: /(?:^|\n)[ \t]*([a-f])\)(?=\s*[^\s,;?!.\])}])/g, closeParen: true, dot: false, colon: false, lineOnly: true, bonus: 10 },
+  { id: "ALPHA_LOWER_DOT_LINE", mode: "ALPHA", pat: /(?:^|\n)[ \t]*([a-f])\.(?=\s+\S)/g, closeParen: false, dot: true, colon: false, lineOnly: true, bonus: 9 },
+  { id: "CIRCLED_ANY", mode: "CIRCLED", pat: /([①②③④⑤⑥])(?=\s*\S)/g, closeParen: false, dot: false, colon: false, lineOnly: false, bonus: 26 },
+  { id: "NUM_PAREN_LINE", mode: "NUM", pat: /(?:^|\n)[ \t]*([1-6])\)(?=\s*[^\s,;?!.\])}])/g, closeParen: true, dot: false, colon: false, lineOnly: true, bonus: 12 },
+  { id: "NUM_BOTH_PAREN_LINE", mode: "NUM", pat: /(?:^|\n)[ \t]*\(([1-6])\)(?=\s*\S)/g, closeParen: false, dot: false, colon: false, lineOnly: true, bonus: 13 },
+  { id: "NUM_DOT_LINE", mode: "NUM", pat: /(?:^|\n)[ \t]*([1-6])\.(?=\s+\S)/g, closeParen: false, dot: true, colon: false, lineOnly: true, bonus: 10 },
+  { id: "KOR_PAREN_LINE", mode: "KOR", pat: /(?:^|\n)[ \t]*([가나다라마])\)(?=\s*[^\s,;?!.\])}])/g, closeParen: true, dot: false, colon: false, lineOnly: true, bonus: 12 },
+  { id: "KOR_DOT_LINE", mode: "KOR", pat: /(?:^|\n)[ \t]*([가나다라마])\.(?=\s*\S)/g, closeParen: false, dot: true, colon: false, lineOnly: true, bonus: 11 },
+  // Inline / horizontal 1-line & 2x2 grid formats
+  { id: "ALPHA_DOT_INLINE", mode: "ALPHA", pat: /(?:^|\s)([A-F])\.(?=\s+\S)/g, closeParen: false, dot: true, colon: false, lineOnly: false, bonus: 5 },
+  { id: "ALPHA_PAREN_INLINE", mode: "ALPHA", pat: /(?:^|\s)([A-F])\)(?=\s*[^\s,;?!.\])}])/g, closeParen: true, dot: false, colon: false, lineOnly: false, bonus: 10 },
+  { id: "ALPHA_COLON_INLINE", mode: "ALPHA", pat: /(?:^|\s)([A-F]):(?=\s+\S)/g, closeParen: false, dot: false, colon: true, lineOnly: false, bonus: 3 },
+  { id: "ALPHA_BOTH_PAREN_INLINE", mode: "ALPHA", pat: /(?:^|\s)\(([A-Fa-f])\)(?=\s*\S)/g, closeParen: false, dot: false, colon: false, lineOnly: false, bonus: 11 },
+  { id: "ALPHA_LOWER_PAREN_INLINE", mode: "ALPHA", pat: /(?:^|\s)([a-f])\)(?=\s*[^\s,;?!.\])}])/g, closeParen: true, dot: false, colon: false, lineOnly: false, bonus: 8 },
+  { id: "NUM_PAREN_INLINE", mode: "NUM", pat: /(?:^|\s)([1-6])\)(?=\s*[^\s,;?!.\])}])/g, closeParen: true, dot: false, colon: false, lineOnly: false, bonus: 11 },
+  { id: "NUM_BOTH_PAREN_INLINE", mode: "NUM", pat: /(?:^|\s)\(([1-6])\)(?=\s*\S)/g, closeParen: false, dot: false, colon: false, lineOnly: false, bonus: 12 },
+  { id: "NUM_DOT_INLINE", mode: "NUM", pat: /(?:^|\s)([1-6])\.(?=\s+\S)/g, closeParen: false, dot: true, colon: false, lineOnly: false, bonus: 6 },
+  { id: "KOR_PAREN_INLINE", mode: "KOR", pat: /(?:^|\s)([가나다라마])\)(?=\s*[^\s,;?!.\])}])/g, closeParen: true, dot: false, colon: false, lineOnly: false, bonus: 11 },
+  { id: "KOR_DOT_INLINE", mode: "KOR", pat: /(?:^|\s)([가나다라마])\.(?=\s+\S)/g, closeParen: false, dot: true, colon: false, lineOnly: false, bonus: 8 }
+];
 
-  // 3. Line-start (A)~(F) or lowercase a)~f)
-  ms = Array.from(norm.matchAll(/(?:^|\n)\(([A-Fa-f])\)\s*(?=\S)/g));
-  if (ms.length >= 2) return { optMode: "ALPHA", optMatches: ms, normText: norm };
-  ms = Array.from(norm.matchAll(/(?:^|\n)([a-f])\)\s*(?=\S)/g));
-  if (ms.length >= 2) return { optMode: "ALPHA", optMatches: ms, normText: norm };
+function hasUnclosedParenOnLine(shadow, pos) {
+  const lineStart = shadow.lastIndexOf("\n", pos - 1) + 1;
+  let depth = 0;
+  for (let i = pos - 1; i >= lineStart; i--) {
+    const ch = shadow[i];
+    if (ch === ")") depth++;
+    else if (ch === "(") {
+      if (depth === 0) return true;
+      depth--;
+    }
+  }
+  return false;
+}
 
-  // 4. Circled ①~⑤
-  ms = Array.from(norm.matchAll(/(?:^|\n|\s)([①②③④⑤])\s*/g));
-  if (ms.length >= 2) return { optMode: "CIRCLED", optMatches: ms, normText: norm };
+function isAtLineStart(shadow, pos) {
+  const lineStart = shadow.lastIndexOf("\n", pos - 1) + 1;
+  return shadow.slice(lineStart, pos).trim() === "";
+}
 
-  // 5. Line-start numbered 1)~5) or (1)~(5)
-  ms = Array.from(norm.matchAll(/(?:^|\n)([1-5])\)\s*(?=\S)/g));
-  if (ms.length >= 2) return { optMode: "NUM", optMatches: ms, normText: norm };
-  ms = Array.from(norm.matchAll(/(?:^|\n)\(([1-5])\)\s*(?=\S)/g));
-  if (ms.length >= 2) return { optMode: "NUM", optMatches: ms, normText: norm };
+function extractAnswerKeysForMode(ansRaw, optMode) {
+  if (!ansRaw) return [];
+  const norm = normalizeHomoglyphs(ansRaw);
+  if (optMode === "CIRCLED" || optMode === "NUM") {
+    const conv = norm.replace(/[①②③④⑤⑥]/g, ch => CIRCLED_MAP[ch] || ch);
+    return Array.from(new Set(conv.match(/[1-6]/g) || []));
+  }
+  if (optMode === "KOR") {
+    return Array.from(new Set(norm.match(/[가나다라마]/g) || []));
+  }
+  return Array.from(new Set(norm.toUpperCase().match(/[A-F]/g) || []));
+}
 
-  // 6. Line-start Korean 가)~마) or 가.~마.
-  ms = Array.from(norm.matchAll(/(?:^|\n)([가나다라마])[.)]\s*(?=\S)/g));
-  if (ms.length >= 2) return { optMode: "KOR", optMatches: ms, normText: norm };
+function matchQuestionOptions(beforeAns, ansRaw = "") {
+  const shadow = normalizeHomoglyphs(beforeAns);
+  const textLen = shadow.length;
+  let bestCand = null;
 
-  // 7. Inline fallbacks when options are arranged horizontally on one line using ')'
-  ms = Array.from(norm.matchAll(/(?:^|\s)([A-F])\)\s+(?=\S)/g));
-  if (ms.length >= 2) return { optMode: "ALPHA", optMatches: ms, normText: norm };
-  ms = Array.from(norm.matchAll(/(?:^|\s)([1-5])\)\s+(?=\S)/g));
-  if (ms.length >= 2) return { optMode: "NUM", optMatches: ms, normText: norm };
-  ms = Array.from(norm.matchAll(/(?:^|\s)([가나다라마])\)\s+(?=\S)/g));
-  if (ms.length >= 2) return { optMode: "KOR", optMatches: ms, normText: norm };
+  for (const spec of OPTION_FORMAT_SPECS) {
+    const seq = OPT_SEQS[spec.mode];
+    const rawMs = Array.from(shadow.matchAll(spec.pat));
+    if (rawMs.length < 2) continue;
 
-  return { optMode: "ALPHA", optMatches: [], normText: norm };
+    const toks = [];
+    for (const m of rawMs) {
+      const full = m[0];
+      const leadWs = full.length - full.replace(/^[ \t\r\n]+/, "").length;
+      const mStart = m.index + leadWs;
+      const mEnd = m.index + full.length;
+      const atLs = isAtLineStart(shadow, mStart);
+
+      // Guard 1: reject parenthetical closing ")" like "(RAID 1)" or "(Option A)"
+      if (spec.closeParen && !atLs && hasUnclosedParenOnLine(shadow, mStart)) {
+        continue;
+      }
+
+      // Soft penalty flag if an inline dot/colon marker immediately follows prose nouns like "Cluster A."
+      let prosePrefixed = false;
+      if (!atLs && (spec.dot || spec.colon)) {
+        const lineStart = shadow.lastIndexOf("\n", mStart - 1) + 1;
+        const prefix = shadow.slice(lineStart, mStart);
+        if (spec.mode === "ALPHA" && ALPHA_PROSE_PREFIX_RE.test(prefix)) prosePrefixed = true;
+        else if (spec.mode === "NUM" && NUM_PROSE_PREFIX_RE.test(prefix)) prosePrefixed = true;
+      }
+
+      const rawK = m[1];
+      const k = spec.mode === "CIRCLED"
+        ? (CIRCLED_MAP[rawK] || rawK)
+        : (spec.mode === "ALPHA" ? rawK.toUpperCase() : rawK);
+      const seqIdx = seq.indexOf(k);
+      if (seqIdx < 0) continue;
+
+      toks.push({ k, seqIdx, start: mStart, end: mEnd, atLs, prosePrefixed });
+    }
+
+    if (toks.length < 2) continue;
+
+    const chains = [];
+
+    // Layout A: Standard sequential chains starting at seq[0] (vertical, 1-line horizontal, 2x2 row-major)
+    for (let i = 0; i < toks.length; i++) {
+      if (toks[i].seqIdx !== 0) continue;
+      const chain = [toks[i]];
+      let expected = 1;
+      for (let j = i + 1; j < toks.length; j++) {
+        const nt = toks[j];
+        if (nt.seqIdx === expected) {
+          chain.push(nt);
+          expected++;
+          if (expected >= seq.length) break;
+        } else if (nt.seqIdx === expected - 1 && (nt.start - chain[chain.length - 1].end) <= 4) {
+          // Handle duplicated marker typo like "B. B. Use aggr convert."
+          continue;
+        } else if (nt.seqIdx === 0) {
+          // Later reset -> let outer loop start a fresh chain there
+          break;
+        }
+      }
+      if (chain.length >= 2) chains.push({ chain, isColMajor: false });
+    }
+
+    // Layout B: 2x2 / 2x3 column-major grid (e.g., row1: "1) ... 3) ...", row2: "2) ... 4) ...")
+    if (!spec.lineOnly && toks.length >= 4) {
+      for (const nOpts of [4, 5, 6]) {
+        if (nOpts > seq.length || toks.length < nOpts) continue;
+        const tail = toks.slice(toks.length - nOpts);
+        if (tail[0].seqIdx !== 0) continue;
+        const idxs = tail.map(x => x.seqIdx);
+        const isAscending = idxs.every((v, idx) => v === idx);
+        if (isAscending) continue;
+        const sortedIdxs = idxs.slice().sort((a, b) => a - b);
+        const isPerm = sortedIdxs.every((v, idx) => v === idx);
+        if (!isPerm) continue;
+        const lsIdxs = tail.filter(x => x.atLs).map(x => x.seqIdx);
+        if (lsIdxs.length >= 2 && lsIdxs.every((v, idx) => v === idx)) {
+          chains.push({ chain: tail, isColMajor: true });
+        }
+      }
+    }
+
+    const expectedAns = extractAnswerKeysForMode(ansRaw, spec.mode);
+
+    for (const { chain, isColMajor } of chains) {
+      const firstStart = chain[0].start;
+      const stemCheck = beforeAns.slice(0, firstStart).trim();
+      if (!stemCheck) continue;
+
+      let validSlices = true;
+      const optLengths = [];
+      for (let ci = 0; ci < chain.length; ci++) {
+        const oStart = chain[ci].end;
+        const oEnd = (ci + 1 < chain.length) ? chain[ci + 1].start : textLen;
+        const oTxt = beforeAns.slice(oStart, oEnd).trim();
+        if (!oTxt) {
+          validSlices = false;
+          break;
+        }
+        optLengths.push(oTxt.length);
+      }
+      if (!validSlices) continue;
+
+      const keySet = new Set(chain.map(c => c.k));
+      let score = 0;
+
+      // 1. Answer key compatibility (strongest discriminator against stem lists / format collisions)
+      if (ansRaw) {
+        if (expectedAns.length > 0) {
+          if (expectedAns.every(ek => keySet.has(ek))) score += 150;
+          else if (expectedAns.some(ek => keySet.has(ek))) score += 25;
+          else score -= 200;
+        } else {
+          score -= 180;
+        }
+      }
+
+      // 2. Option count (4 options beats incomplete 2-option line-start fragment of a 2x2 grid)
+      score += chain.length * 20;
+
+      // 3. Line-start alignment bonus
+      const allLs = chain.every(c => c.atLs);
+      if (allLs) {
+        score += 42;
+      } else if (chain[0].atLs) {
+        score += 24;
+      } else {
+        const prevNonWs = shadow.slice(0, firstStart).trimEnd();
+        if (prevNonWs && /[?.:)\]]$/.test(prevNonWs)) score += 12;
+      }
+
+      // 4. Penalty if first marker follows prose noun like "Cluster A." or "RAID 1."
+      if (chain[0].prosePrefixed) score -= 35;
+
+      // 5. Format reliability + tail anchor bias
+      score += spec.bonus;
+      score += 10 * (firstStart / Math.max(1, textLen));
+
+      if (isColMajor) score -= 4;
+
+      if (optLengths.length >= 2) {
+        const maxPrev = Math.max(...optLengths.slice(0, -1));
+        const lastLen = optLengths[optLengths.length - 1];
+        if (lastLen > maxPrev * 5 && lastLen > 180) score -= 15;
+      }
+
+      if (!bestCand || score > bestCand.score) {
+        bestCand = { score, optMode: spec.mode, chain, isColMajor, firstStart };
+      }
+    }
+  }
+
+  if (!bestCand) {
+    return { optMode: "ALPHA", options: [], stemText: beforeAns.trim() };
+  }
+
+  const { optMode, chain, isColMajor, firstStart } = bestCand;
+  const options = [];
+  for (let ci = 0; ci < chain.length; ci++) {
+    const ct = chain[ci];
+    const oStart = ct.end;
+    const oEnd = (ci + 1 < chain.length) ? chain[ci + 1].start : beforeAns.length;
+    const oVal = beforeAns.slice(oStart, oEnd).trim().replace(/\s*\n\s*/g, " ");
+    options.push({ k: ct.k, t: oVal, _seqIdx: ct.seqIdx });
+  }
+  if (isColMajor) {
+    options.sort((a, b) => a._seqIdx - b._seqIdx);
+  }
+  const cleanOptions = options.map(({ k, t }) => ({ k, t }));
+  const stemText = beforeAns.slice(0, firstStart).trim();
+  return { optMode, options: cleanOptions, stemText };
 }
 
 function lookupOffsetPageY(linePositions, charOffset) {
@@ -5734,7 +5945,8 @@ function parseQuestionsFromSection(combinedText, verLabel, startPageFallback, an
     { name: "NO.숫자", pat: /(?:^|\n)(?:NO\.?\s*|No\.?\s*)(\d+)\s+/g },
     { name: "QUESTION 숫자", pat: /(?:^|\n)(?:QUESTION|Question)\s*#?(\d+)\s*[:.]?(?:\s*\((?:Single|Multi|Multiple)\s+Select\))?\s*/g },
     { name: "Q숫자.", pat: /(?:^|\n)Q\.?\s*(\d+)[.:)]\s+/g },
-    { name: "숫자. 문장", pat: /(?:^|\n)(\d+)\.\s+(?=[A-Za-z가-힣])/g }
+    { name: "문제 숫자", pat: /(?:^|\n)문제?\s*#?(\d+)[.:)]?\s+/g },
+    { name: "숫자. 문장", pat: /(?:^|\n)(\d+)\.\s+(?=[A-Za-z가-힣\[\(\<"'「『])/g }
   ];
 
   let bestMatches = [];
@@ -5807,7 +6019,12 @@ function parseQuestionsFromSection(combinedText, verLabel, startPageFallback, an
     let ansRaw = "";
     let explanation = "";
 
-    const ansMatch = cleanChunk.match(/(?:^|\n)(?:Correct\s+Answer|Answer|Ans|정답)\s*[:：]\s*([^\n]+)/i);
+    let ansMatch = cleanChunk.match(/(?:^|\n)[ \t]*(?:\[|\()? *(?:Correct\s+Answer|Answer|Ans|정답|해답)\s*(?:\]|\))?\s*[:：]\s*([^\n]+)/i);
+    if (!ansMatch) {
+      // Inline fallback when Answer:/정답: sits on the same line after horizontal options
+      ansMatch = cleanChunk.match(/(?:^|\s)(?:\[|\()? *(?:Correct\s+Answer|Answer|Ans|정답|해답)\s*(?:\]|\))?\s*[:：]\s*([^\n]+)/i);
+    }
+
     if (ansMatch) {
       beforeAns = cleanChunk.slice(0, ansMatch.index).trim();
       ansRaw = ansMatch[1].trim();
@@ -5826,7 +6043,7 @@ function parseQuestionsFromSection(combinedText, verLabel, startPageFallback, an
       }
       ansRaw = amap.get(qno);
       stats.usedAnswerKeyCount++;
-      const inlineExp = cleanChunk.match(/(?:^|\n)(?:Explanation|Explanation\/Reference|해설|풀이)\s*[:：]\s*([\s\S]*)/i);
+      const inlineExp = cleanChunk.match(/(?:^|\n)[ \t]*(?:Explanation|Explanation\/Reference|해설|풀이)\s*[:：]\s*([\s\S]*)/i);
       if (inlineExp) {
         beforeAns = cleanChunk.slice(0, inlineExp.index).trim();
         explanation = tidyProse(stripTrailingSectionHeaders(inlineExp[1].trim()));
@@ -5836,19 +6053,18 @@ function parseQuestionsFromSection(combinedText, verLabel, startPageFallback, an
       }
     }
 
-    const { optMode, optMatches, normText } = matchQuestionOptions(beforeAns);
+    const { optMode, options, stemText } = matchQuestionOptions(beforeAns, ansRaw);
 
-    if (optMatches.length < 2) {
+    if (options.length < 2) {
       stats.noOptionsCount++;
       stats.skipped.push({
         ver: qVerLabel, qno, page: startPage,
-        reason: `선택지(A.~F. / A)~F) / A:~F: / ①~⑤ / 1)~5) / 가)~마))가 2개 미만 (감지됨: ${optMatches.length}개)`
+        reason: `유효한 연속 선택지(A.~F. / A)~F) / (A)~(F) / ①~⑥ / 1)~6) / 1.~6. / 가)~마))를 2개 이상 감지하지 못함`
       });
       continue;
     }
 
-    const rawStem = normText.slice(0, optMatches[0].index).trim()
-      .replace(/^\((?:Single|Multi|Multiple)\s+Select\)\s*/i, "");
+    const rawStem = stemText.replace(/^\((?:Single|Multi|Multiple)\s+Select\)\s*/i, "");
     const qText = tidyProse(rawStem);
     if (!qText) {
       stats.emptyStemCount++;
@@ -5856,37 +6072,8 @@ function parseQuestionsFromSection(combinedText, verLabel, startPageFallback, an
       continue;
     }
 
-    const options = [];
-    const seenKeys = new Set();
-    for (let oi = 0; oi < optMatches.length; oi++) {
-      const om = optMatches[oi];
-      const oKey = optMode === "CIRCLED"
-        ? (CIRCLED_MAP[om[1]] || om[1])
-        : (optMode === "NUM" || optMode === "KOR" ? om[1] : om[1].toUpperCase());
-      if (seenKeys.has(oKey)) continue;
-      seenKeys.add(oKey);
-      const oStart = om.index + om[0].length;
-      const oEnd = (oi + 1 < optMatches.length) ? optMatches[oi + 1].index : normText.length;
-      const oVal = normText.slice(oStart, oEnd).trim().replace(/\s*\n\s*/g, " ");
-      options.push({ k: oKey, t: oVal });
-    }
-    if (options.length < 2) {
-      stats.noOptionsCount++;
-      stats.skipped.push({ ver: qVerLabel, qno, page: startPage, reason: "유효한 고유 선택지가 2개 미만" });
-      continue;
-    }
-
     const validKeys = new Set(options.map(o => o.k));
-    const normAnsRaw = normalizeHomoglyphs(ansRaw);
-    let ansLetters = [];
-    if (optMode === "CIRCLED" || optMode === "NUM") {
-      const normalizedAns = normAnsRaw.replace(/[①②③④⑤]/g, ch => CIRCLED_MAP[ch] || ch);
-      ansLetters = Array.from(new Set((normalizedAns.match(/[1-5]/g) || []).filter(k => validKeys.has(k))));
-    } else if (optMode === "KOR") {
-      ansLetters = Array.from(new Set((normAnsRaw.match(/[가나다라마]/g) || []).filter(k => validKeys.has(k))));
-    } else {
-      ansLetters = Array.from(new Set((normAnsRaw.toUpperCase().match(/[A-F]/g) || []).filter(k => validKeys.has(k))));
-    }
+    const ansLetters = extractAnswerKeysForMode(ansRaw, optMode).filter(k => validKeys.has(k));
 
     if (ansLetters.length === 0) {
       stats.answerMismatchCount++;
@@ -7153,11 +7340,14 @@ document.addEventListener("keydown", (e) => {
   if (!q) return;
   const upper = e.key.toUpperCase();
   const numMap = { "1": "A", "2": "B", "3": "C", "4": "D", "5": "E", "6": "F" };
+  const korMap = { "1": "가", "2": "나", "3": "다", "4": "라", "5": "마" };
   let targetKey = null;
   if (q.opts.some(o => o.k === upper)) {
     targetKey = upper;
   } else if (numMap[upper] && q.opts.some(o => o.k === numMap[upper])) {
     targetKey = numMap[upper];
+  } else if (korMap[upper] && q.opts.some(o => o.k === korMap[upper])) {
+    targetKey = korMap[upper];
   }
   if (targetKey) {
     e.preventDefault();
