@@ -6472,7 +6472,7 @@ document.getElementById("expLangSelect").addEventListener("change", (e) => {
 document.getElementById("searchInput").addEventListener("input", (e) => {
   state.search = e.target.value;
   solutionOpen = false;
-  renderAll(true);
+  renderAll(false);
 });
 
 document.getElementById("filterRow").addEventListener("click", (e) => {
@@ -6626,16 +6626,32 @@ function toggleMobileMenu(forceState) {
   if (btn) btn.classList.toggle("btn-primary", open);
 }
 
+function isTextInputFocused() {
+  const ae = document.activeElement;
+  if (!ae) return false;
+  const tag = ae.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || ae.isContentEditable;
+}
+
 function updateAdaptiveLayout() {
   const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
   const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
   document.documentElement.style.setProperty("--app-vh", `${Math.round(vh)}px`);
 
+  // Prevent virtual keyboard height reduction from switching layout and hiding focused inputs (e.g. searchInput on tablets)
+  if (isTextInputFocused() && document.body.hasAttribute("data-layout")) {
+    return;
+  }
+
   const ratio = vw / Math.max(1, vh);
+  const shortScreenSide = (window.screen && window.screen.width && window.screen.height)
+    ? Math.min(window.screen.width, window.screen.height)
+    : Math.min(vw, vh);
+  const isCompactDevice = shortScreenSide < 540;
   let layout = "desktop";
 
-  if (vh < 500 && vw > vh) {
-    // Rotated smartphone or Z Flip lower/upper half
+  if (isCompactDevice && vh < 500 && vw > vh) {
+    // Rotated smartphone or Z Flip lower/upper half only (never tablets or desktop)
     layout = "landscape-compact";
   } else if (vw >= 1024) {
     layout = "desktop";
@@ -6666,6 +6682,11 @@ window.addEventListener("orientationchange", () => setTimeout(updateAdaptiveLayo
 if (window.visualViewport) {
   window.visualViewport.addEventListener("resize", updateAdaptiveLayout);
 }
+document.addEventListener("focusout", (e) => {
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) {
+    setTimeout(updateAdaptiveLayout, 160);
+  }
+});
 
 // Mobile / Tablet UI button bindings
 document.getElementById("mobileMenuToggleBtn").addEventListener("click", () => toggleMobileMenu());
