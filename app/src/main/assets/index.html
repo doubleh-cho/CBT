@@ -2251,11 +2251,330 @@
     }
   }
 
+
+  /* ==================== v7 Multi-PDF & Multi-Version Picker ==================== */
+  .ver-picker-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+  .btn-ver-picker {
+    height: 35px;
+    padding: 0 11px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface-alt);
+    color: var(--text);
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 7px;
+    max-width: 245px;
+    transition: all 0.14s ease;
+    white-space: nowrap;
+  }
+  .btn-ver-picker:hover {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+  }
+  .btn-ver-picker.is-multi {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+    color: var(--primary);
+  }
+  .btn-ver-picker .vp-btn-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .btn-ver-picker .vp-caret {
+    font-size: 10px;
+    opacity: 0.75;
+    flex-shrink: 0;
+  }
+
+  .ver-picker-panel {
+    display: none;
+    position: fixed;
+    z-index: 140;
+    width: min(370px, 92vw);
+    max-height: min(470px, 76vh);
+    background: var(--surface);
+    color: var(--text);
+    border: 1.5px solid var(--border-strong);
+    border-radius: 12px;
+    box-shadow: 0 18px 44px rgba(15, 23, 42, 0.28);
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .ver-picker-panel.open {
+    display: flex;
+  }
+  .vp-head {
+    padding: 10px 13px;
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .vp-head-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .vp-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .vp-mini-btn {
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .vp-mini-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .vp-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .vp-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    cursor: pointer;
+    transition: all 0.12s ease;
+    user-select: none;
+  }
+  .vp-row:hover {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+  }
+  .vp-row.checked {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+  }
+  .vp-row input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--primary);
+    pointer-events: none;
+    flex-shrink: 0;
+  }
+  .vp-row-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.28;
+  }
+  .vp-row-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .vp-row-cnt {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+  .vp-row-btns {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .vp-only-btn {
+    height: 24px;
+    padding: 0 7px;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 5px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .vp-only-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+    background: var(--surface);
+  }
+  .vp-del-btn {
+    height: 24px;
+    width: 24px;
+    padding: 0;
+    font-size: 11.5px;
+    border-radius: 5px;
+    border: 1px solid var(--danger-border);
+    background: var(--danger-bg);
+    color: var(--danger);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .vp-del-btn:hover {
+    background: var(--danger);
+    color: #fff;
+  }
+  .vp-foot {
+    padding: 9px 12px;
+    background: var(--surface-alt);
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .vp-foot-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .vp-summary {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--primary);
+  }
+  .vp-apply-btn {
+    height: 32px;
+    padding: 0 14px;
+    font-size: 12.5px;
+    font-weight: 800;
+  }
+
+  /* Add PDF button style */
+  .btn-pdf-add {
+    background: #f5f3ff;
+    border-color: #c4b5fd;
+    color: #6d28d9;
+  }
+  body.dark .btn-pdf-add {
+    background: rgba(124, 58, 237, 0.2);
+    border-color: rgba(167, 139, 250, 0.5);
+    color: #ddd6fe;
+  }
+  .btn-pdf-add:hover:not(:disabled) {
+    background: #7c3aed;
+    border-color: #7c3aed;
+    color: #fff;
+  }
+
+  /* Mock Exam Setup Multi-Select Range List */
+  .setup-ver-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .setup-ver-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 7px;
+    max-height: 175px;
+    overflow-y: auto;
+    padding: 2px;
+  }
+  .setup-ver-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface-alt);
+    cursor: pointer;
+    transition: all 0.12s ease;
+    user-select: none;
+  }
+  .setup-ver-card:hover {
+    border-color: #7c3aed;
+  }
+  .setup-ver-card.checked {
+    border-color: #7c3aed;
+    background: #f5f3ff;
+  }
+  body.dark .setup-ver-card.checked {
+    background: rgba(124, 58, 237, 0.22);
+    border-color: #a78bfa;
+  }
+  .setup-ver-card input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    accent-color: #7c3aed;
+    pointer-events: none;
+    flex-shrink: 0;
+  }
+  .setup-ver-card-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+  }
+  .setup-ver-card-name {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .setup-ver-card-cnt {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  /* Responsive mobile adjustments for verPickerWrap */
+  body[data-layout="mobile"] .controls-group .ver-picker-wrap,
+  body[data-layout="fold-open"] .controls-group .ver-picker-wrap,
+  body[data-layout="landscape-compact"] .controls-group .ver-picker-wrap {
+    width: 100%;
+    grid-column: span 2;
+  }
+  body[data-layout="fold-open"] .controls-group .ver-picker-wrap {
+    grid-column: span 1;
+  }
+  body[data-layout="mobile"] .controls-group .btn-ver-picker,
+  body[data-layout="fold-open"] .controls-group .btn-ver-picker,
+  body[data-layout="landscape-compact"] .controls-group .btn-ver-picker {
+    width: 100%;
+    max-width: none;
+    height: 38px;
+  }
+
 </style>
 </head>
 <body>
 
-<input type="file" id="pdfFileInput" accept=".pdf,application/pdf" style="display:none;" />
+<input type="file" id="pdfFileInput" accept=".pdf,application/pdf" multiple style="display:none;" />
 
 <header class="topbar">
   <div class="brand-group">
@@ -2271,12 +2590,18 @@
   </div>
 
   <div class="controls-group">
-    <button id="loadPdfBtn" class="btn btn-pdf" title="PC에서 다른 시험 덤프 PDF 불러오기">📂 PDF 불러오기</button>
+    <button id="loadPdfBtn" class="btn btn-pdf" title="시험 덤프 PDF 불러오기 (1개 또는 여러 개 동시 선택 가능)">📂 PDF 불러오기</button>
+    <button id="addPdfBtn" class="btn btn-pdf-add" title="현재 문제집에 다른 PDF 추가 (여러 PDF를 함께 풀기)">➕ PDF 추가</button>
     <select id="modeSelect" class="ctrl-select mode-select" title="풀이 모드 선택 (학습 모드 / 시험 모드)">
       <option value="practice">📘 학습 모드 (즉시 채점)</option>
       <option value="exam">📝 시험 모드 (제출 후 채점)</option>
     </select>
-    <select id="versionSelect" class="ctrl-select" title="시험 버전 선택"></select>
+    <div class="ver-picker-wrap" id="verPickerWrap">
+      <button type="button" id="verPickerBtn" class="btn-ver-picker" title="풀고 싶은 PDF/버전을 1개, 여러 개, 또는 전체 선택">
+        <span class="vp-btn-text" id="verPickerBtnText">📚 선택 중...</span>
+        <span class="vp-caret">▾</span>
+      </button>
+    </div>
     <select id="expLangSelect" class="ctrl-select lang-select" title="해설(Explanation) 표시 언어 선택">
       <option value="orig">🌐 해설: 원문</option>
       <option value="ko">🇰🇷 해설: 한국어 번역</option>
@@ -2359,6 +2684,27 @@
   </button>
   <button class="btn btn-primary mbb-nav-btn" id="mobileNextBtn">다음 ▶</button>
 </nav>
+
+<!-- Multi-Select Version / PDF Picker Panel -->
+<div class="ver-picker-panel" id="verPickerPanel" role="dialog" aria-label="PDF 및 버전 다중 선택">
+  <div class="vp-head">
+    <span class="vp-head-title">📚 문제집 / 버전 선택 (복수 선택 가능)</span>
+    <div class="vp-head-actions">
+      <button type="button" class="vp-mini-btn" id="vpSelectAllBtn">전체 선택</button>
+      <button type="button" class="vp-mini-btn" id="vpCloseBtn" title="닫기">✕</button>
+    </div>
+  </div>
+  <div class="vp-list" id="vpList"></div>
+  <div class="vp-foot">
+    <div class="vp-foot-row">
+      <span class="vp-summary" id="vpSummaryText">선택됨: 0개 (0문항)</span>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn btn-pdf-add" id="vpAddPdfBtn" style="height:32px;padding:0 10px;font-size:12px;">➕ PDF 추가</button>
+        <button type="button" class="btn btn-primary vp-apply-btn" id="vpApplyBtn">✓ 선택 적용</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- Lightbox modal for built-in Exhibit images -->
 <div class="modal-backdrop" id="imgModal">
@@ -2465,11 +2811,18 @@
       </div>
 
       <div class="setup-field">
-        <label class="setup-label" for="setupVerSelect">
-          <span>1. 출제 범위 (문제 풀)</span>
+        <div class="setup-label">
+          <span>1. 출제 범위 (1개 · 여러 개 · 전체 선택)</span>
           <span class="setup-hint" id="setupPoolHint"></span>
-        </label>
-        <select id="setupVerSelect" class="setup-select"></select>
+        </div>
+        <div class="setup-ver-toolbar">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="vp-mini-btn" id="setupVerAllBtn">☑ 전체 선택</button>
+            <button type="button" class="vp-mini-btn" id="setupVerFirstBtn">1개만 선택</button>
+          </div>
+          <span class="setup-hint" id="setupVerSelCount"></span>
+        </div>
+        <div class="setup-ver-grid" id="setupVerList"></div>
       </div>
 
       <div class="setup-field">
@@ -2593,7 +2946,7 @@
 
 <!-- Drag & Drop Overlay -->
 <div class="drop-overlay" id="dropOverlay">
-  <div class="drop-box">📂 여기에 PDF 파일을 놓으면 문제를 자동으로 불러옵니다</div>
+  <div class="drop-box">📂 여기에 PDF 파일(1개 또는 여러 개)을 놓으면 자동으로 불러옵니다</div>
 </div>
 
 <script>
@@ -2607,11 +2960,21 @@ let activeDatasetKey = "builtin";
 let activeDatasetTitle = "NS0-165_Merged_V12.95";
 let isCustomPdf = false;
 let loadedPdfDoc = null;
+let activePdfModalDoc = null;
+let activePdfModalTitle = "";
 let pdfModalPage = 1;
 let pdfModalScale = 1.5;
 
+// Registry of loaded sources (supports 1, multiple, or built-in + custom PDFs combined)
+let pdfDocsById = new Map(); // pdfId -> { pdfDoc, fileName }
+let loadedSources = []; // [{ sourceId, isBuiltin, fileName, versions: [verName, ...], questions: [...] }]
+let nextPdfSourceSeq = 1;
+let pdfImportMode = "replace"; // "replace" | "append"
+let pickerDraftVersions = [];
+
 let lastDiagReport = null;
 let lastFailedFile = null;
+let lastFailedImportMode = "replace";
 
 const TRANS_CACHE_KEY = "ns0_165_cbt_exp_ko_cache_v1";
 const TRANS_MEM_CACHE = new Map();
@@ -2620,6 +2983,7 @@ let expRenderToken = 0;
 
 let state = {
   version: "V12.95",
+  selectedVersions: ["V12.95"],
   mode: "practice", // "practice" | "exam"
   filter: "all",
   search: "",
@@ -2641,12 +3005,83 @@ let examSetupReturnMode = null; // If user cancels initial setup after switching
 let examWarned5Min = false;
 let examWarned1Min = false;
 
+/* ==================== Multi-Version / Multi-PDF Selection Helpers ==================== */
+function normalizeSelectedVersions(rawSel, fallbackAll = false) {
+  const allVers = getAvailableVersions(activeQuestions).map(v => v[0]);
+  if (allVers.length === 0) return [];
+  const validSet = new Set(allVers);
+
+  let arr = [];
+  if (Array.isArray(rawSel)) {
+    arr = rawSel.filter(v => validSet.has(v));
+  } else if (typeof rawSel === "string") {
+    if (rawSel === "ALL") {
+      arr = allVers.slice();
+    } else if (validSet.has(rawSel)) {
+      arr = [rawSel];
+    } else if (rawSel.includes("|")) {
+      arr = rawSel.split("|").filter(v => validSet.has(v));
+    }
+  }
+
+  const pickedSet = new Set(arr);
+  const ordered = allVers.filter(v => pickedSet.has(v));
+  if (ordered.length > 0) return ordered;
+  return fallbackAll ? allVers.slice() : [allVers[0]];
+}
+
+function getSelectedVersionList(selInput = state.selectedVersions) {
+  return normalizeSelectedVersions(selInput, false);
+}
+
+function isAllVersionsSelected(selInput = state.selectedVersions) {
+  const allVers = getAvailableVersions(activeQuestions);
+  if (allVers.length <= 1) return true;
+  const sel = getSelectedVersionList(selInput);
+  return sel.length >= allVers.length;
+}
+
+function getVersionKey(selInput = state.selectedVersions) {
+  const allVers = getAvailableVersions(activeQuestions);
+  if (allVers.length <= 1) return "ALL";
+  const sel = getSelectedVersionList(selInput);
+  if (sel.length >= allVers.length) return "ALL";
+  if (sel.length === 1) return sel[0];
+  return sel.slice().sort().join("|");
+}
+
+function getVersionDisplayLabel(selInput = state.selectedVersions, opts = {}) {
+  const allVers = getAvailableVersions(activeQuestions);
+  const sel = getSelectedVersionList(selInput);
+  const cnt = getPoolQuestions(sel).length;
+  const showCount = !!opts.showCount;
+  const countSuffix = showCount ? ` (${cnt}문항)` : "";
+
+  if (allVers.length <= 1) {
+    return (opts.allWord || "전체") + countSuffix;
+  }
+  if (sel.length >= allVers.length) {
+    return (opts.allWord || "전체 통합") + countSuffix;
+  }
+  if (sel.length === 1) {
+    return sel[0] + countSuffix;
+  }
+  if (sel.length === 2 && (sel[0].length + sel[1].length) <= 22) {
+    return `${sel[0]} + ${sel[1]}${countSuffix}`;
+  }
+  const firstShort = sel[0].length > 14 ? sel[0].slice(0, 13) + "…" : sel[0];
+  return `${firstShort} 외 ${sel.length - 1}개${countSuffix}`;
+}
+
 /* ==================== Exam Mode Helpers & Mock Exam Setup ==================== */
-function getPoolQuestions(verKey = state.version) {
-  const key = verKey || "ALL";
-  return key === "ALL"
-    ? activeQuestions.slice()
-    : activeQuestions.filter(q => q.ver === key);
+function getPoolQuestions(selInput = state.selectedVersions) {
+  const sel = getSelectedVersionList(selInput);
+  const allVers = getAvailableVersions(activeQuestions);
+  if (sel.length >= allVers.length) {
+    return activeQuestions.slice();
+  }
+  const set = new Set(sel);
+  return activeQuestions.filter(q => set.has(q.ver));
 }
 
 function normalizeExamSession(sess) {
@@ -2682,11 +3117,11 @@ function normalizeExamSession(sess) {
   return sess;
 }
 
-function getExamSession(verKey = state.version) {
+function getExamSession(verInput = state.selectedVersions) {
   if (!state.examSessions || typeof state.examSessions !== "object") {
     state.examSessions = {};
   }
-  const key = verKey || "ALL";
+  const key = Array.isArray(verInput) ? getVersionKey(verInput) : (verInput || getVersionKey(state.selectedVersions) || "ALL");
   state.examSessions[key] = normalizeExamSession(state.examSessions[key]);
   return state.examSessions[key];
 }
@@ -2860,7 +3295,7 @@ function setMode(newMode) {
 
 /* ==================== Mock Exam Setup Modal Logic ==================== */
 let setupDraft = {
-  ver: "ALL",
+  selectedVersions: ["V12.95"],
   count: 60,
   extractMode: "random",
   prioritizeWrong: false,
@@ -2869,6 +3304,30 @@ let setupDraft = {
   passScore: 70
 };
 
+function renderSetupVerList() {
+  const container = document.getElementById("setupVerList");
+  const versions = getAvailableVersions(activeQuestions);
+  const selSet = new Set(getSelectedVersionList(setupDraft.selectedVersions));
+
+  container.innerHTML = versions.map(([ver, cnt]) => {
+    const checked = selSet.has(ver);
+    return `
+      <div class="setup-ver-card ${checked ? "checked" : ""}" data-ver="${escapeHtml(ver)}" role="checkbox" aria-checked="${checked ? "true" : "false"}">
+        <input type="checkbox" ${checked ? "checked" : ""} tabindex="-1" />
+        <div class="setup-ver-card-info">
+          <span class="setup-ver-card-name" title="${escapeHtml(ver)}">${escapeHtml(ver)}</span>
+          <span class="setup-ver-card-cnt">${cnt}문항</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  const selCnt = selSet.size;
+  const totalCnt = versions.length;
+  document.getElementById("setupVerSelCount").textContent =
+    selCnt >= totalCnt ? `전체 선택됨 (${totalCnt}개)` : `${selCnt} / ${totalCnt}개 선택됨`;
+}
+
 function openExamSetupModal(returnModeOnCancel = null) {
   examSetupReturnMode = returnModeOnCancel;
   if (examTimerInterval) {
@@ -2876,33 +3335,11 @@ function openExamSetupModal(returnModeOnCancel = null) {
     examTimerInterval = null;
   }
 
-  const verSel = document.getElementById("setupVerSelect");
-  const versions = getAvailableVersions(activeQuestions);
-  verSel.innerHTML = "";
-  if (versions.length <= 1) {
-    const opt = document.createElement("option");
-    opt.value = "ALL";
-    opt.textContent = `전체 (${activeQuestions.length}문항)`;
-    verSel.appendChild(opt);
-  } else {
-    for (const [ver, cnt] of versions) {
-      const opt = document.createElement("option");
-      opt.value = ver;
-      opt.textContent = `${ver} (${cnt}문항)`;
-      verSel.appendChild(opt);
-    }
-    const allOpt = document.createElement("option");
-    allOpt.value = "ALL";
-    allOpt.textContent = `전체 통합 (${activeQuestions.length}문항)`;
-    verSel.appendChild(allOpt);
-  }
+  const curSel = getSelectedVersionList(state.selectedVersions);
+  const pool = getPoolQuestions(curSel);
+  const sess = getExamSession(curSel);
 
-  const curVer = state.version || "ALL";
-  verSel.value = curVer;
-  const pool = getPoolQuestions(curVer);
-  const sess = getExamSession(curVer);
-
-  setupDraft.ver = curVer;
+  setupDraft.selectedVersions = curSel.slice();
   if (sess.configured && sess.totalCount > 0) {
     setupDraft.count = Math.min(pool.length, sess.totalCount);
     setupDraft.extractMode = sess.extractMode || "random";
@@ -2938,13 +3375,14 @@ function closeExamSetupModal() {
 }
 
 function refreshExamSetupUI() {
-  const pool = getPoolQuestions(setupDraft.ver);
+  setupDraft.selectedVersions = getSelectedVersionList(setupDraft.selectedVersions);
+  const pool = getPoolQuestions(setupDraft.selectedVersions);
   const maxCnt = Math.max(1, pool.length);
   setupDraft.count = Math.max(1, Math.min(maxCnt, Number(setupDraft.count) || maxCnt));
   setupDraft.timeMin = Math.max(0, Math.min(300, Number(setupDraft.timeMin) || 0));
   setupDraft.passScore = Math.max(1, Math.min(100, Number(setupDraft.passScore) || 70));
 
-  document.getElementById("setupVerSelect").value = setupDraft.ver;
+  renderSetupVerList();
   document.getElementById("setupPoolHint").textContent = `출제 가능: 총 ${pool.length}문항`;
   document.getElementById("setupCountHint").textContent = `1 ~ ${pool.length}문항 지정 가능`;
 
@@ -3000,17 +3438,17 @@ function refreshExamSetupUI() {
   });
 
   // Check if an existing active session has progress
-  const existingSess = getExamSession(setupDraft.ver);
+  const existingSess = getExamSession(setupDraft.selectedVersions);
   const existingAnsCnt = Object.values(existingSess.records || {}).filter(r => r && r.selected && r.selected.length > 0).length;
   const warnBox = document.getElementById("setupExistingWarn");
   if (existingSess.configured && !existingSess.submitted && existingAnsCnt > 0) {
-    warnBox.textContent = `⚠️ 선택한 범위(${setupDraft.ver === "ALL" ? "전체 통합" : setupDraft.ver})에 진행 중인 시험(${existingAnsCnt}문항 응답)이 있습니다. 새로 시작하면 기존 응시 기록은 초기화됩니다.`;
+    warnBox.textContent = `⚠️ 선택한 범위(${getVersionDisplayLabel(setupDraft.selectedVersions)})에 진행 중인 시험(${existingAnsCnt}문항 응답)이 있습니다. 새로 시작하면 기존 응시 기록은 초기화됩니다.`;
     warnBox.classList.add("show");
   } else {
     warnBox.classList.remove("show");
   }
 
-  const verTxt = setupDraft.ver === "ALL" ? "전체 통합" : setupDraft.ver;
+  const verTxt = getVersionDisplayLabel(setupDraft.selectedVersions);
   const extTxt = setupDraft.extractMode === "random" ? "랜덤" : "순차";
   const timeTxt = setupDraft.timeMin > 0 ? `${setupDraft.timeMin}분 제한` : "시간 무제한";
   document.getElementById("setupSummaryText").textContent =
@@ -3027,7 +3465,7 @@ function fisherYatesShuffle(arr) {
 }
 
 function startConfiguredExam() {
-  const pool = getPoolQuestions(setupDraft.ver);
+  const pool = getPoolQuestions(setupDraft.selectedVersions);
   if (pool.length === 0) {
     showToast("선택한 출제 범위에 문항이 없습니다.", "error");
     return;
@@ -3052,7 +3490,8 @@ function startConfiguredExam() {
     picked = pool.slice(0, targetCount);
   }
 
-  state.version = setupDraft.ver;
+  state.selectedVersions = getSelectedVersionList(setupDraft.selectedVersions);
+  state.version = getVersionKey(state.selectedVersions);
   state.mode = "exam";
   state.filter = "all";
   state.search = "";
@@ -3078,7 +3517,7 @@ function startConfiguredExam() {
     timedOut: false,
     elapsedSec: 0
   };
-  state.examSessions[state.version || "ALL"] = newSession;
+  state.examSessions[getVersionKey(state.selectedVersions)] = newSession;
   state.currentId = picked[0].id;
 
   document.getElementById("examSetupModal").classList.remove("open");
@@ -3112,7 +3551,7 @@ function submitExam(isAutoTimeout = false) {
   const unansweredCount = vList.length - answeredCount - partialCount;
 
   if (!isAutoTimeout) {
-    const vLabel = state.version === "ALL" ? "전체 통합" : state.version;
+    const vLabel = getVersionDisplayLabel(state.selectedVersions);
     let confirmMsg = `[${activeDatasetTitle} - ${vLabel}] 실전 모의시험을 제출하고 채점할까요?\n\n`;
     confirmMsg += `• 출제 문항: ${vList.length}문항 (${sess.extractMode === "sequential" ? "순차" : "랜덤"})\n`;
     confirmMsg += `• 응답 완료: ${answeredCount}문항\n`;
@@ -3186,7 +3625,7 @@ function renderExamResultModal() {
   const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
   const passScore = sess.passScore || 70;
   const isPass = pct >= passScore;
-  const vLabel = state.version === "ALL" ? "전체 통합" : state.version;
+  const vLabel = getVersionDisplayLabel(state.selectedVersions);
 
   document.getElementById("examResTitle").innerHTML =
     `📊 실전 모의시험 채점 결과 — ${escapeHtml(vLabel)} `
@@ -3286,6 +3725,7 @@ function renderExamResultModal() {
       tr.addEventListener("click", () => {
         const qid = tr.dataset.qid;
         document.getElementById("examResultModal").classList.remove("open");
+    closeVerPickerPanel();
         state.filter = "all";
         state.currentId = qid;
         solutionOpen = true;
@@ -3618,32 +4058,176 @@ function getAvailableVersions(questions) {
   return Array.from(counts.entries());
 }
 
-function populateVersionDropdown() {
-  const sel = document.getElementById("versionSelect");
-  const versions = getAvailableVersions(activeQuestions);
-  sel.innerHTML = "";
-  if (versions.length <= 1) {
-    const opt = document.createElement("option");
-    opt.value = "ALL";
-    opt.textContent = `전체 (${activeQuestions.length}문항)`;
-    sel.appendChild(opt);
-    state.version = "ALL";
-  } else {
-    for (const [ver, cnt] of versions) {
-      const opt = document.createElement("option");
-      opt.value = ver;
-      opt.textContent = `${ver} (${cnt}문항)`;
-      sel.appendChild(opt);
-    }
-    const allOpt = document.createElement("option");
-    allOpt.value = "ALL";
-    allOpt.textContent = `전체 통합 (${activeQuestions.length}문항)`;
-    sel.appendChild(allOpt);
-    if (state.version !== "ALL" && !versions.some(v => v[0] === state.version)) {
-      state.version = versions[0][0];
-    }
+function updateVerPickerButton() {
+  const btn = document.getElementById("verPickerBtn");
+  const txt = document.getElementById("verPickerBtnText");
+  if (!btn || !txt) return;
+  const allVers = getAvailableVersions(activeQuestions);
+  const sel = getSelectedVersionList(state.selectedVersions);
+  const label = getVersionDisplayLabel(sel, { showCount: true });
+  txt.textContent = "📚 " + label;
+  btn.title = "선택된 범위: " + sel.join(", ");
+  btn.classList.toggle("is-multi", sel.length > 1 && sel.length < allVers.length);
+}
+
+function populateVersionDropdown(preferAllIfNew = false) {
+  const raw = (Array.isArray(state.selectedVersions) && state.selectedVersions.length > 0)
+    ? state.selectedVersions
+    : state.version;
+  state.selectedVersions = normalizeSelectedVersions(raw, preferAllIfNew);
+  state.version = getVersionKey(state.selectedVersions);
+  updateVerPickerButton();
+}
+
+function findSourceByVersion(verName) {
+  for (const s of loadedSources) {
+    if (!s.isBuiltin && s.versions.includes(verName)) return s;
   }
-  sel.value = state.version;
+  return null;
+}
+
+function positionVerPickerPanel() {
+  const panel = document.getElementById("verPickerPanel");
+  const btn = document.getElementById("verPickerBtn");
+  if (!panel || !btn) return;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const rect = btn.getBoundingClientRect();
+  const pw = Math.min(370, vw * 0.92);
+  const maxTop = Math.max(12, vh - Math.min(360, vh - 24));
+
+  if (vw < 600) {
+    panel.style.left = Math.max(8, Math.round((vw - pw) / 2)) + "px";
+    panel.style.top = Math.min(Math.max(54, rect.bottom + 6), maxTop) + "px";
+  } else {
+    let left = rect.left;
+    if (left + pw > vw - 12) left = vw - pw - 12;
+    if (left < 10) left = 10;
+    panel.style.left = Math.round(left) + "px";
+    panel.style.top = Math.max(12, Math.min(Math.round(rect.bottom + 6), maxTop)) + "px";
+  }
+}
+
+function syncVerPickerSelectionUI() {
+  const listEl = document.getElementById("vpList");
+  const summaryEl = document.getElementById("vpSummaryText");
+  const versions = getAvailableVersions(activeQuestions);
+  const draftSet = new Set(pickerDraftVersions);
+
+  if (listEl) {
+    listEl.querySelectorAll(".vp-row").forEach(row => {
+      const ver = row.dataset.ver;
+      const isChecked = draftSet.has(ver);
+      row.classList.toggle("checked", isChecked);
+      row.setAttribute("aria-checked", isChecked ? "true" : "false");
+      const chk = row.querySelector('input[type="checkbox"]');
+      if (chk) chk.checked = isChecked;
+    });
+  }
+
+  const pickedCount = pickerDraftVersions.length;
+  const pickedQCount = versions.reduce((sum, [v, c]) => sum + (draftSet.has(v) ? c : 0), 0);
+  const allFlag = pickedCount >= versions.length && versions.length > 1;
+  if (summaryEl) {
+    summaryEl.textContent = allFlag
+      ? `전체 선택됨 (${pickedCount}개 · ${pickedQCount}문항)`
+      : `선택됨: ${pickedCount}개 (${pickedQCount}문항)`;
+  }
+
+  const allBtn = document.getElementById("vpSelectAllBtn");
+  if (allBtn) {
+    allBtn.textContent = (pickedCount >= versions.length) ? "전체 선택됨" : "전체 선택";
+  }
+  const applyBtn = document.getElementById("vpApplyBtn");
+  if (applyBtn) {
+    applyBtn.disabled = pickedCount === 0;
+    applyBtn.textContent = pickedCount > 0 ? `✓ ${pickedCount}개 적용` : "✓ 선택 적용";
+  }
+}
+
+function renderVerPickerPanel() {
+  const listEl = document.getElementById("vpList");
+  const versions = getAvailableVersions(activeQuestions);
+  const draftSet = new Set(pickerDraftVersions);
+  const canDeleteSources = loadedSources.length > 1;
+
+  listEl.innerHTML = versions.map(([ver, cnt]) => {
+    const checked = draftSet.has(ver);
+    const customSrc = findSourceByVersion(ver);
+    const delBtnHtml = (customSrc && canDeleteSources)
+      ? `<button type="button" class="vp-del-btn" data-delsrc="${escapeHtml(customSrc.sourceId)}" title="${escapeHtml(customSrc.fileName)} 목록에서 제거">🗑</button>`
+      : "";
+    return `
+      <div class="vp-row ${checked ? "checked" : ""}" data-ver="${escapeHtml(ver)}" role="checkbox" aria-checked="${checked ? "true" : "false"}">
+        <input type="checkbox" ${checked ? "checked" : ""} tabindex="-1" />
+        <div class="vp-row-info">
+          <span class="vp-row-name" title="${escapeHtml(ver)}">${escapeHtml(ver)}</span>
+          <span class="vp-row-cnt">${cnt}문항</span>
+        </div>
+        <div class="vp-row-btns">
+          ${versions.length > 1 ? `<button type="button" class="vp-only-btn" data-only="${escapeHtml(ver)}" title="이 항목 1개만 바로 선택">단독</button>` : ""}
+          ${delBtnHtml}
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  syncVerPickerSelectionUI();
+}
+
+function openVerPickerPanel() {
+  pickerDraftVersions = getSelectedVersionList(state.selectedVersions).slice();
+  const panel = document.getElementById("verPickerPanel");
+  renderVerPickerPanel();
+  positionVerPickerPanel();
+  panel.classList.add("open");
+}
+
+function closeVerPickerPanel() {
+  const panel = document.getElementById("verPickerPanel");
+  if (panel) panel.classList.remove("open");
+}
+
+function applySelectedVersions(newVersList) {
+  const normalized = getSelectedVersionList(newVersList);
+  const prevKey = getVersionKey(state.selectedVersions);
+  const nextKey = getVersionKey(normalized);
+
+  state.selectedVersions = normalized;
+  state.version = nextKey;
+  closeVerPickerPanel();
+
+  if (prevKey !== nextKey) {
+    state.filter = "all";
+    state.currentId = null;
+    solutionOpen = false;
+    examPaused = false;
+    document.getElementById("examPauseModal").classList.remove("open");
+  }
+  saveState();
+  if (isExamMode() && !getExamSession().configured) {
+    renderAll(true);
+    openExamSetupModal(null);
+    return;
+  }
+  syncExamTimer();
+  renderAll(true);
+  const lay = document.body.getAttribute("data-layout");
+  if (lay === "mobile" || lay === "fold-open" || lay === "landscape-compact") {
+    toggleMobileMenu(false);
+  }
+}
+
+function removeLoadedSource(sourceId) {
+  const target = loadedSources.find(s => s.sourceId === sourceId);
+  if (!target || loadedSources.length <= 1) return;
+  if (!confirm(`"${target.fileName}" 문제집을 현재 목록에서 제거할까요?`)) return;
+
+  loadedSources = loadedSources.filter(s => s.sourceId !== sourceId);
+  pdfDocsById.delete(sourceId);
+  rebuildDatasetFromLoadedSources(true);
+  closeVerPickerPanel();
+  showToast(`🗑 "${target.fileName}"이(가) 목록에서 제거되었습니다.`, "info");
 }
 
 function loadStateForDataset(datasetKey) {
@@ -3654,6 +4238,7 @@ function loadStateForDataset(datasetKey) {
   const validMode = ["practice", "exam"].includes(savedMode) ? savedMode : "practice";
   state = {
     version: "ALL",
+    selectedVersions: null,
     mode: validMode,
     filter: "all",
     search: "",
@@ -3684,13 +4269,14 @@ function loadStateForDataset(datasetKey) {
       }
     } else if (datasetKey === "builtin") {
       state.version = "V12.95";
+      state.selectedVersions = ["V12.95"];
     }
   } catch (e) {}
   document.body.classList.toggle("dark", !!state.dark);
   const tcMeta = document.getElementById("themeColorMeta");
   if (tcMeta) tcMeta.setAttribute("content", state.dark ? "#1e293b" : "#2563eb");
   document.getElementById("searchInput").value = "";
-  populateVersionDropdown();
+  populateVersionDropdown(datasetKey !== "builtin");
   syncExamTimer();
 }
 
@@ -3701,6 +4287,7 @@ function saveState() {
     localStorage.setItem(STORAGE_PREFIX + "mode", state.mode || "practice");
     localStorage.setItem(getStorageKey(activeDatasetKey), JSON.stringify({
       version: state.version,
+      selectedVersions: state.selectedVersions,
       filter: state.filter,
       shuffled: state.shuffled,
       shuffleOrder: state.shuffleOrder,
@@ -3741,7 +4328,7 @@ function formatBytes(bytes) {
 
 function getVersionList() {
   if (isExamMode()) {
-    const sess = getExamSession(state.version);
+    const sess = getExamSession(state.selectedVersions);
     if (Array.isArray(sess.questionIds) && sess.questionIds.length > 0) {
       const qMap = new Map(activeQuestions.map(q => [q.id, q]));
       const extracted = [];
@@ -3753,7 +4340,7 @@ function getVersionList() {
     }
   }
 
-  let list = getPoolQuestions(state.version);
+  let list = getPoolQuestions(state.selectedVersions);
   if (state.shuffled && Array.isArray(state.shuffleOrder)) {
     const orderMap = new Map(state.shuffleOrder.map((id, i) => [id, i]));
     list.sort((a, b) => (orderMap.get(a.id) ?? 99999) - (orderMap.get(b.id) ?? 99999));
@@ -3960,7 +4547,7 @@ function renderAll(scrollNavToCurrent = true) {
   modeSel.value = state.mode;
   modeSel.classList.toggle("is-exam", examActive);
 
-  document.getElementById("versionSelect").value = state.version;
+  updateVerPickerButton();
   document.getElementById("expLangSelect").value = state.expLang;
   document.getElementById("shuffleBtn").classList.toggle("btn-primary", state.shuffled);
   document.getElementById("themeBtn").textContent = state.dark ? "☀️" : "🌙";
@@ -4117,12 +4704,14 @@ function renderAll(scrollNavToCurrent = true) {
       btn.dataset.qid = q.id;
 
       const examSeqNo = examIndexMap.get(q.id) || (i + 1);
+      const multiplePicked = getSelectedVersionList(state.selectedVersions).length > 1;
+      const shortVer = q.ver.length > 12 ? q.ver.slice(0, 11) + "…" : q.ver;
       const label = isMockSubset
-        ? (state.version === "ALL" && multiVersions
-          ? `#${examSeqNo} (${q.ver} #${q.qno})`
+        ? (multiplePicked && multiVersions
+          ? `#${examSeqNo} (${shortVer} #${q.qno})`
           : `#${examSeqNo} (원본 #${q.qno})`)
-        : ((state.version === "ALL" && multiVersions)
-          ? `${i + 1} (${q.ver} #${q.qno})`
+        : ((multiplePicked && multiVersions)
+          ? `${i + 1} (${shortVer} #${q.qno})`
           : `NO.${q.qno}`);
       const bmIcon = isBm ? "★" : "";
 
@@ -4162,11 +4751,11 @@ function renderAll(scrollNavToCurrent = true) {
         <img src="${src}" alt="Exhibit for ${escapeHtml(q.id)}" onclick="openImgModal(this.src)" />
       </div>
     `).join("");
-  } else if (isCustomPdf && loadedPdfDoc && likelyHasExhibit(q)) {
+  } else if (q.pdfId && pdfDocsById.has(q.pdfId) && likelyHasExhibit(q)) {
     imgsHtml = `
       <div class="pdf-exhibit-banner">
         <span>📎 이 문항에는 원문 그림(Exhibit)이 포함되어 있을 수 있습니다. (PDF p.${q.page})</span>
-        <button class="btn btn-primary" onclick="openPdfPageModal(${q.page})">📄 원문 PDF 페이지 보기</button>
+        <button class="btn btn-primary" onclick="openPdfPageModal(${q.page}, '${escapeHtml(q.pdfId)}')">📄 원문 PDF 페이지 보기</button>
       </div>
     `;
   }
@@ -4284,7 +4873,8 @@ function renderAll(scrollNavToCurrent = true) {
     }
   }
 
-  const viewPdfBtnHtml = (isCustomPdf && loadedPdfDoc)
+  const hasOrigPdf = !!(q.pdfId && pdfDocsById.has(q.pdfId));
+  const viewPdfBtnHtml = hasOrigPdf
     ? `<button class="btn" id="viewPdfPageBtn" title="이 문항의 원본 PDF 페이지 확인">📄 원문 PDF (p.${q.page})</button>`
     : "";
 
@@ -4383,7 +4973,7 @@ function renderAll(scrollNavToCurrent = true) {
 
   const viewPdfBtn = document.getElementById("viewPdfPageBtn");
   if (viewPdfBtn) {
-    viewPdfBtn.addEventListener("click", () => openPdfPageModal(q.page));
+    viewPdfBtn.addEventListener("click", () => openPdfPageModal(q.page, q.pdfId));
   }
 
   const clearBtn = document.getElementById("clearThisBtn");
@@ -4533,7 +5123,7 @@ function openDiagModal(report) {
       }
       document.getElementById("diagModal").classList.remove("open");
       if (lastFailedFile) {
-        handlePdfFile(lastFailedFile, pw);
+        handlePdfFiles([lastFailedFile], lastFailedImportMode, pw);
       }
     };
     pwdBtn.addEventListener("click", submitPwd);
@@ -4843,163 +5433,219 @@ function parseQuestionsFromSection(combinedText, verLabel, startPageFallback) {
   return { parsed, stats };
 }
 
-async function handlePdfFile(file, password = null) {
+function makeShortPdfLabel(fileName) {
+  const base = (fileName || "PDF").replace(/\.pdf$/i, "").trim();
+  return base.length > 26 ? base.slice(0, 25) + "…" : base;
+}
+
+function initBuiltinSources() {
+  pdfDocsById.clear();
+  loadedPdfDoc = null;
+  activePdfModalDoc = null;
+  const builtinVers = getAvailableVersions(BUILTIN_QUESTIONS).map(v => v[0]);
+  loadedSources = [{
+    sourceId: "builtin",
+    isBuiltin: true,
+    fileName: "NS0-165_Merged_V12.95",
+    versions: builtinVers,
+    questions: BUILTIN_QUESTIONS
+  }];
+}
+
+function rebuildDatasetFromLoadedSources(preserveSelection = false) {
+  if (loadedSources.length === 0) {
+    initBuiltinSources();
+  }
+  const hasOnlyBuiltin = loadedSources.length === 1 && loadedSources[0].isBuiltin;
+  isCustomPdf = !hasOnlyBuiltin;
+
+  if (hasOnlyBuiltin) {
+    activeQuestions = BUILTIN_QUESTIONS;
+    activeDatasetTitle = "NS0-165_Merged_V12.95";
+    activeDatasetKey = "builtin";
+    loadedPdfDoc = null;
+  } else {
+    activeQuestions = [];
+    for (const s of loadedSources) {
+      activeQuestions = activeQuestions.concat(s.questions);
+    }
+    const names = loadedSources.map(s => s.fileName);
+    activeDatasetTitle = names.length === 1 ? names[0] : `${names[0]} 외 ${names.length - 1}개 PDF`;
+    const keyRaw = names.slice().sort().join("__").replace(/[^a-zA-Z0-9가-힣._-]/g, "_").slice(0, 120);
+    activeDatasetKey = "pdf_" + keyRaw;
+    const firstCustom = loadedSources.find(s => !s.isBuiltin && pdfDocsById.has(s.sourceId));
+    loadedPdfDoc = firstCustom ? pdfDocsById.get(firstCustom.sourceId).pdfDoc : null;
+  }
+
+  solutionOpen = false;
+  examPaused = false;
+  document.getElementById("examPauseModal").classList.remove("open");
+
+  if (preserveSelection) {
+    populateVersionDropdown(true);
+    saveState();
+    syncExamTimer();
+    renderAll(true);
+  } else {
+    loadStateForDataset(activeDatasetKey);
+    renderAll(true);
+  }
+}
+
+async function parseSinglePdfFile(file, password = null, fileIdx = 1, totalFiles = 1) {
   const steps = [];
   const fileName = file ? file.name : "(파일 없음)";
   const fileSizeText = file ? formatBytes(file.size) : "-";
-  lastFailedFile = file || null;
+  const prefixLabel = totalFiles > 1 ? `[${fileIdx}/${totalFiles}] ` : "";
 
-  const failWithReport = (opts) => {
-    const report = Object.assign({
-      severity: "error",
-      fileName,
-      fileSizeText,
-      totalPages: null,
-      totalChars: null,
-      steps,
-      tips: [],
-      skippedItems: [],
-      sampleText: "",
-      rawError: "",
-      needPassword: false
-    }, opts);
-    openDiagModal(report);
-    showToast(`❌ [${report.code}] ${report.title}`, "error", "상세 원인 보기");
-  };
+  const makeReport = (opts) => Object.assign({
+    severity: "error",
+    fileName,
+    fileSizeText,
+    totalPages: null,
+    totalChars: null,
+    steps,
+    tips: [],
+    skippedItems: [],
+    sampleText: "",
+    rawError: "",
+    needPassword: false
+  }, opts);
 
-  // Step 1: File & Extension Validation
   if (!file) {
     steps.push({ status: "fail", label: "파일 선택", detail: "선택된 파일이 없습니다." });
-    return failWithReport({
-      code: "ERR_NO_FILE",
-      title: "선택된 파일이 없습니다",
-      summary: "PDF 파일을 다시 선택하거나 화면 위로 끌어다 놓아 주세요."
-    });
+    return { ok: false, report: makeReport({ code: "ERR_NO_FILE", title: "선택된 파일이 없습니다", summary: "PDF 파일을 다시 선택하거나 화면 위로 끌어다 놓아 주세요." }) };
   }
 
   if (!file.name.toLowerCase().endsWith(".pdf")) {
     const ext = file.name.includes(".") ? "." + file.name.split(".").pop() : "(확장자 없음)";
     steps.push({ status: "fail", label: "파일 확장자 검사", detail: `PDF가 아닌 파일 형식(${ext})이 선택되었습니다.` });
-    return failWithReport({
-      code: "ERR_FILE_EXTENSION",
-      title: "PDF 파일(.pdf)만 불러올 수 있습니다",
-      summary: `선택하신 파일 "${file.name}"의 확장자가 ${ext}입니다. 이 프로그램은 PDF 시험 덤프 파일만 지원합니다.`,
-      tips: [
-        "Word(.docx), 한글(.hwp), 텍스트(.txt) 등의 문서라면 PDF로 내보내기(저장)한 뒤 불러와 주세요.",
-        "압축 파일(.zip)인 경우 압축을 먼저 푼 뒤 내부의 .pdf 파일을 선택해 주세요."
-      ]
-    });
+    return {
+      ok: false,
+      report: makeReport({
+        code: "ERR_FILE_EXTENSION",
+        title: "PDF 파일(.pdf)만 불러올 수 있습니다",
+        summary: `선택하신 파일 "${file.name}"의 확장자가 ${ext}입니다. 이 프로그램은 PDF 시험 덤프 파일만 지원합니다.`,
+        tips: [
+          "Word(.docx), 한글(.hwp), 텍스트(.txt) 등의 문서라면 PDF로 내보내기(저장)한 뒤 불러와 주세요.",
+          "압축 파일(.zip)인 경우 압축을 먼저 푼 뒤 내부의 .pdf 파일을 선택해 주세요."
+        ]
+      })
+    };
   }
 
   if (file.size === 0) {
     steps.push({ status: "fail", label: "파일 크기 검사", detail: "파일 크기가 0바이트(빈 파일)입니다." });
-    return failWithReport({
-      code: "ERR_FILE_EMPTY",
-      title: "파일 내용이 비어 있습니다 (0 Bytes)",
-      summary: "선택하신 PDF 파일의 크기가 0바이트입니다. 다운로드가 정상 완료되지 않았거나 빈 파일입니다.",
-      tips: [
-        "원본 PDF 파일을 다시 다운로드한 뒤 크기가 정상인지 확인해 주세요."
-      ]
-    });
+    return {
+      ok: false,
+      report: makeReport({
+        code: "ERR_FILE_EMPTY",
+        title: "파일 내용이 비어 있습니다 (0 Bytes)",
+        summary: "선택하신 PDF 파일의 크기가 0바이트입니다. 다운로드가 정상 완료되지 않았거나 빈 파일입니다.",
+        tips: ["원본 PDF 파일을 다시 다운로드한 뒤 크기가 정상인지 확인해 주세요."]
+      })
+    };
   }
 
-  // Read file buffer and inspect PDF magic header (%PDF-)
   let arrayBuffer;
   try {
     arrayBuffer = await file.arrayBuffer();
   } catch (readErr) {
     steps.push({ status: "fail", label: "로컬 파일 읽기", detail: "브라우저가 파일을 읽지 못했습니다." });
-    return failWithReport({
-      code: "ERR_FILE_READ",
-      title: "파일을 읽는 중 권한 또는 입출력 오류가 발생했습니다",
-      summary: "다른 프로그램이 파일을 잠그고 있거나 파일 접근 권한이 부족할 수 있습니다.",
-      rawError: `${readErr.name}: ${readErr.message}`,
-      tips: [
-        "파일이 OneDrive/클라우드 동기화 중이라면 로컬 PC에 완전히 다운로드된 뒤 다시 시도해 주세요.",
-        "PDF가 다른 프로그램에서 쓰기 잠금 상태인지 확인해 주세요."
-      ]
-    });
+    return {
+      ok: false,
+      report: makeReport({
+        code: "ERR_FILE_READ",
+        title: "파일을 읽는 중 권한 또는 입출력 오류가 발생했습니다",
+        summary: "다른 프로그램이 파일을 잠그고 있거나 파일 접근 권한이 부족할 수 있습니다.",
+        rawError: `${readErr.name}: ${readErr.message}`,
+        tips: [
+          "파일이 OneDrive/클라우드 동기화 중이라면 로컬 PC에 완전히 다운로드된 뒤 다시 시도해 주세요.",
+          "PDF가 다른 프로그램에서 쓰기 잠금 상태인지 확인해 주세요."
+        ]
+      })
+    };
   }
 
   const headBytes = new Uint8Array(arrayBuffer.slice(0, 1024));
   const headStr = Array.from(headBytes).map(b => (b >= 32 && b <= 126) ? String.fromCharCode(b) : " ").join("");
   if (!headStr.includes("%PDF-")) {
     steps.push({ status: "fail", label: "PDF 시그니처(%PDF-) 검사", detail: "파일 앞부분에서 표준 PDF 헤더(%PDF-)를 찾을 수 없습니다." });
-    return failWithReport({
-      code: "ERR_NOT_PDF_HEADER",
-      title: "유효한 PDF 구조가 아닙니다 (파일 손상 또는 형식 위장)",
-      summary: "파일 이름은 .pdf로 끝나지만, 실제 파일 내부가 표준 PDF 형식이 아닙니다. 다운로드 오류로 HTML 오류 페이지가 저장되었거나 확장자만 .pdf로 변경된 파일일 수 있습니다.",
-      sampleText: headStr.trim().slice(0, 300),
-      tips: [
-        "Chrome이나 Adobe Acrobat Reader에서 해당 파일이 정상적으로 열리는지 먼저 확인해 주세요.",
-        "웹에서 내려받은 파일이라면 로그인 만료 등으로 에러 페이지가 .pdf로 저장되었을 수 있으니 다시 다운로드해 주세요."
-      ]
-    });
+    return {
+      ok: false,
+      report: makeReport({
+        code: "ERR_NOT_PDF_HEADER",
+        title: "유효한 PDF 구조가 아닙니다 (파일 손상 또는 형식 위장)",
+        summary: "파일 이름은 .pdf로 끝나지만, 실제 파일 내부가 표준 PDF 형식이 아닙니다. 다운로드 오류로 HTML 오류 페이지가 저장되었거나 확장자만 .pdf로 변경된 파일일 수 있습니다.",
+        sampleText: headStr.trim().slice(0, 300),
+        tips: [
+          "Chrome이나 Adobe Acrobat Reader에서 해당 파일이 정상적으로 열리는지 먼저 확인해 주세요.",
+          "웹에서 내려받은 파일이라면 로그인 만료 등으로 에러 페이지가 .pdf로 저장되었을 수 있으니 다시 다운로드해 주세요."
+        ]
+      })
+    };
   }
   steps.push({ status: "ok", label: "파일 및 PDF 헤더 검사", detail: `정상적인 PDF 시그니처 확인됨 (${fileSizeText})` });
 
-  const loadingOverlay = document.getElementById("loadingOverlay");
   const loadingTitle = document.getElementById("loadingTitle");
   const loadingSub = document.getElementById("loadingSub");
   const loadingProgress = document.getElementById("loadingProgress");
 
-  loadingOverlay.classList.add("open");
-  loadingTitle.textContent = "PDF 분석 엔진 준비 중...";
+  const calcOverallPct = (innerFrac) => Math.round(((fileIdx - 1 + innerFrac) / totalFiles) * 100);
+  loadingTitle.textContent = `${prefixLabel}PDF 분석 엔진 준비 중...`;
   loadingSub.textContent = file.name;
-  loadingProgress.style.width = "5%";
+  loadingProgress.style.width = calcOverallPct(0.05) + "%";
 
-  try {
-    // Step 2: Ensure PDF.js Engine is Loaded
-    const engineCheck = await ensurePdfJsLoaded();
-    if (!engineCheck.ok) {
-      const offlineNote = !navigator.onLine
-        ? "현재 PC가 오프라인(인터넷 연결 끊김) 상태입니다."
-        : "인터넷은 연결되어 있으나 사내 방화벽·프록시·보안 프로그램이 외부 CDN(cdnjs, jsdelivr, unpkg)을 차단하고 있을 가능성이 높습니다.";
-      steps.push({
-        status: "fail",
-        label: "PDF.js 분석 엔진 로드",
-        detail: `${offlineNote} [시도 기록: ${engineCheck.attempts.join(" → ")}]`
-      });
-      loadingOverlay.classList.remove("open");
-      return failWithReport({
+  const engineCheck = await ensurePdfJsLoaded();
+  if (!engineCheck.ok) {
+    const offlineNote = !navigator.onLine
+      ? "현재 기기가 오프라인(인터넷 연결 끊김) 상태입니다."
+      : "인터넷은 연결되어 있으나 사내 방화벽·프록시·보안 프로그램이 외부 CDN(cdnjs, jsdelivr, unpkg)을 차단하고 있을 가능성이 높습니다.";
+    steps.push({
+      status: "fail",
+      label: "PDF.js 분석 엔진 로드",
+      detail: `${offlineNote} [시도 기록: ${engineCheck.attempts.join(" → ")}]`
+    });
+    return {
+      ok: false,
+      report: makeReport({
         code: "ERR_OFFLINE_ENGINE",
         title: "PDF 분석 엔진(PDF.js)을 불러오지 못했습니다",
         summary: `새로운 PDF 파일을 브라우저에서 분석하려면 PDF.js 라이브러리가 필요하지만 로드에 실패했습니다. ${offlineNote}`,
         rawError: `navigator.onLine=${navigator.onLine}\n시도 목록:\n- ${engineCheck.attempts.join("\n- ")}`,
         tips: [
-          "인터넷 연결 상태를 확인한 뒤 브라우저를 새로고침(F5)하고 다시 시도해 주세요.",
-          "사내망에서 외부 CDN이 차단된 환경이라면 외부 네트워크(모바일 핫스팟 등)에서 열어보시거나, 새 PDF를 채팅에 첨부해 주시면 오프라인 내장형 HTML로 직접 만들어 드릴 수 있습니다.",
+          "인터넷 연결 상태를 확인한 뒤 다시 시도해 주세요.",
           "기본 내장된 NS0-165 476문항은 인터넷 없이도 계속 풀 수 있습니다."
         ]
-      });
+      })
+    };
+  }
+  steps.push({ status: "ok", label: "PDF.js 분석 엔진 로드", detail: "PDF 분석 엔진 준비 완료" });
+
+  loadingTitle.textContent = `${prefixLabel}PDF 문서 여는 중...`;
+  loadingProgress.style.width = calcOverallPct(0.12) + "%";
+
+  let pdfDoc;
+  try {
+    const docParams = { data: arrayBuffer };
+    if (password !== null) docParams.password = password;
+    if (!window.pdfjsWorker && location.protocol === "file:") {
+      docParams.disableWorker = true;
     }
-    steps.push({ status: "ok", label: "PDF.js 분석 엔진 로드", detail: "PDF 분석 엔진 준비 완료" });
-
-    // Step 3: Open PDF Document
-    loadingTitle.textContent = "PDF 문서 여는 중...";
-    loadingProgress.style.width = "12%";
-
-    let pdfDoc;
-    try {
-      const docParams = { data: arrayBuffer };
-      if (password !== null) docParams.password = password;
-      if (!window.pdfjsWorker && location.protocol === "file:") {
-        docParams.disableWorker = true;
-      }
-      pdfDoc = await window.pdfjsLib.getDocument(docParams).promise;
-    } catch (pdfErr) {
-      loadingOverlay.classList.remove("open");
-      const errName = pdfErr && pdfErr.name ? pdfErr.name : "Error";
-      const errMsg = pdfErr && pdfErr.message ? pdfErr.message : String(pdfErr);
-
-      if (errName === "PasswordException" || /password/i.test(errMsg)) {
-        const wrongPwd = password !== null;
-        steps.push({
-          status: "fail",
-          label: "PDF 문서 열기 / 복호화",
-          detail: wrongPwd ? "입력하신 비밀번호가 일치하지 않습니다." : "열기 비밀번호로 암호화된 PDF 파일입니다."
-        });
-        return failWithReport({
+    pdfDoc = await window.pdfjsLib.getDocument(docParams).promise;
+  } catch (pdfErr) {
+    const errName = pdfErr && pdfErr.name ? pdfErr.name : "Error";
+    const errMsg = pdfErr && pdfErr.message ? pdfErr.message : String(pdfErr);
+    if (errName === "PasswordException" || /password/i.test(errMsg)) {
+      const wrongPwd = password !== null;
+      steps.push({
+        status: "fail",
+        label: "PDF 문서 열기 / 복호화",
+        detail: wrongPwd ? "입력하신 비밀번호가 일치하지 않습니다." : "열기 비밀번호로 암호화된 PDF 파일입니다."
+      });
+      return {
+        ok: false,
+        report: makeReport({
           code: "ERR_PDF_PASSWORD",
           title: wrongPwd ? "PDF 비밀번호가 올바르지 않습니다" : "암호(비밀번호)가 설정된 PDF 파일입니다",
           summary: wrongPwd
@@ -5011,11 +5657,14 @@ async function handlePdfFile(file, password = null) {
             "PDF 열기 비밀번호를 알고 계시다면 위 입력창에 비밀번호를 입력하고 [비밀번호로 다시 열기]를 눌러 주세요.",
             "DRM 보안 솔루션(문서보안)으로 암호화된 사내 문서라면 보안 해제 후 PDF로 다시 저장해야 합니다."
           ]
-        });
-      }
+        })
+      };
+    }
 
-      steps.push({ status: "fail", label: "PDF 문서 열기", detail: `PDF 구조 해석 실패 (${errName}: ${errMsg})` });
-      return failWithReport({
+    steps.push({ status: "fail", label: "PDF 문서 열기", detail: `PDF 구조 해석 실패 (${errName}: ${errMsg})` });
+    return {
+      ok: false,
+      report: makeReport({
         code: "ERR_PDF_CORRUPTED",
         title: "PDF 파일이 손상되었거나 지원하지 않는 형식입니다",
         summary: "PDF.js가 이 파일의 내부 구조(페이지 트리/교차 참조표 등)를 정상적으로 열지 못했습니다.",
@@ -5024,45 +5673,46 @@ async function handlePdfFile(file, password = null) {
           "Chrome 브라우저로 해당 PDF를 연 뒤 [인쇄(Ctrl+P) → PDF로 저장]을 실행해 표준 PDF로 다시 저장한 파일을 불러와 보세요.",
           "파일이 DRM(문서암호화) 또는 특수 압축이 걸려 있지 않은지 확인해 주세요."
         ]
-      });
-    }
+      })
+    };
+  }
 
-    const totalPages = pdfDoc.numPages;
-    steps.push({ status: "ok", label: "PDF 문서 열기", detail: `총 ${totalPages}페이지 정상 로드됨` });
+  const totalPages = pdfDoc.numPages;
+  steps.push({ status: "ok", label: "PDF 문서 열기", detail: `총 ${totalPages}페이지 정상 로드됨` });
 
-    // Step 4: Extract Text from Pages
-    loadingTitle.textContent = "PDF 텍스트 추출 중...";
-    const pageTexts = [];
-    let totalChars = 0;
-    let emptyTextPages = 0;
+  loadingTitle.textContent = `${prefixLabel}PDF 텍스트 추출 중...`;
+  const pageTexts = [];
+  let totalChars = 0;
+  let emptyTextPages = 0;
 
-    for (let p = 1; p <= totalPages; p++) {
-      loadingSub.textContent = `${file.name} (${p} / ${totalPages} 페이지)`;
-      loadingProgress.style.width = Math.round(12 + (p / totalPages) * 73) + "%";
-      const page = await pdfDoc.getPage(p);
-      const tc = await page.getTextContent();
-      const rawText = extractLinesFromTextContent(tc);
-      const cleanText = cleanExtractedPageText(rawText);
-      totalChars += cleanText.length;
-      if (cleanText.length < 15) emptyTextPages++;
-      pageTexts.push({ page: p, raw: rawText, clean: cleanText });
-    }
+  for (let p = 1; p <= totalPages; p++) {
+    loadingSub.textContent = `${file.name} (${p} / ${totalPages} 페이지)`;
+    loadingProgress.style.width = calcOverallPct(0.12 + (p / totalPages) * 0.75) + "%";
+    const page = await pdfDoc.getPage(p);
+    const tc = await page.getTextContent();
+    const rawText = extractLinesFromTextContent(tc);
+    const cleanText = cleanExtractedPageText(rawText);
+    totalChars += cleanText.length;
+    if (cleanText.length < 15) emptyTextPages++;
+    pageTexts.push({ page: p, raw: rawText, clean: cleanText });
+  }
 
-    const avgChars = totalPages > 0 ? Math.round(totalChars / totalPages) : 0;
-    const samplePreview = pageTexts
-      .map(pt => pt.clean ? `[p.${pt.page}]\n${pt.clean}` : "")
-      .filter(Boolean)
-      .join("\n\n")
-      .slice(0, 1000);
+  const avgChars = totalPages > 0 ? Math.round(totalChars / totalPages) : 0;
+  const samplePreview = pageTexts
+    .map(pt => pt.clean ? `[p.${pt.page}]\n${pt.clean}` : "")
+    .filter(Boolean)
+    .join("\n\n")
+    .slice(0, 1000);
 
-    if (totalChars < 60 || (totalPages >= 3 && avgChars < 20)) {
-      steps.push({
-        status: "fail",
-        label: "텍스트 레이어 추출",
-        detail: `총 ${totalPages}페이지에서 ${totalChars}자만 추출됨 (페이지당 평균 ${avgChars}자, 텍스트 없는 페이지 ${emptyTextPages}쪽)`
-      });
-      loadingOverlay.classList.remove("open");
-      return failWithReport({
+  if (totalChars < 60 || (totalPages >= 3 && avgChars < 20)) {
+    steps.push({
+      status: "fail",
+      label: "텍스트 레이어 추출",
+      detail: `총 ${totalPages}페이지에서 ${totalChars}자만 추출됨 (페이지당 평균 ${avgChars}자, 텍스트 없는 페이지 ${emptyTextPages}쪽)`
+    });
+    return {
+      ok: false,
+      report: makeReport({
         code: "ERR_SCANNED_PDF",
         title: "텍스트를 읽을 수 없는 스캔(이미지) 전용 PDF입니다",
         summary: `PDF 파일은 정상적으로 열렸지만(${totalPages}페이지), 내부에 선택 가능한 글자 데이터가 거의 없습니다(총 ${totalChars}자). 종이를 스캔했거나 화면 캡처 이미지로만 구성된 PDF입니다.`,
@@ -5073,133 +5723,133 @@ async function handlePdfFile(file, password = null) {
           "PDF 뷰어에서 글자를 마우스로 드래그해 복사가 되는지 확인해 보세요. 복사가 안 된다면 이미지 전용 PDF입니다.",
           "Adobe Acrobat, 알PDF, 또는 무료 OCR 변환 도구로 '검색 가능한 PDF(OCR)'로 변환한 뒤 다시 불러오면 정상 인식됩니다."
         ]
-      });
-    }
-    steps.push({
-      status: "ok",
-      label: "텍스트 레이어 추출",
-      detail: `총 ${totalChars.toLocaleString()}자 추출 성공 (페이지당 평균 ${avgChars}자)`
-    });
+      })
+    };
+  }
+  steps.push({
+    status: "ok",
+    label: "텍스트 레이어 추출",
+    detail: `총 ${totalChars.toLocaleString()}자 추출 성공 (페이지당 평균 ${avgChars}자)`
+  });
 
-    // Step 5: Structure Parsing
-    loadingTitle.textContent = "문제 및 선택지 구조 분석 중...";
-    loadingProgress.style.width = "92%";
+  loadingTitle.textContent = `${prefixLabel}문제 및 선택지 구조 분석 중...`;
+  loadingProgress.style.width = calcOverallPct(0.92) + "%";
 
-    const versionCovers = [];
-    for (const pt of pageTexts) {
-      if (pt.raw.length < 500) {
-        const vm = pt.raw.match(/Version\s*[:：]\s*(V?[\d.]+)/i);
-        if (vm && /Exam\s*[:：]|Title\s*[:：]|Vendor\s*[:：]/i.test(pt.raw)) {
-          let vName = vm[1].toUpperCase();
-          if (!vName.startsWith("V")) vName = "V" + vName;
-          versionCovers.push({ ver: vName, page: pt.page });
-        }
+  const versionCovers = [];
+  for (const pt of pageTexts) {
+    if (pt.raw.length < 500) {
+      const vm = pt.raw.match(/Version\s*[:：]\s*(V?[\d.]+)/i);
+      if (vm && /Exam\s*[:：]|Title\s*[:：]|Vendor\s*[:：]/i.test(pt.raw)) {
+        let vName = vm[1].toUpperCase();
+        if (!vName.startsWith("V")) vName = "V" + vName;
+        versionCovers.push({ ver: vName, page: pt.page });
       }
     }
+  }
 
-    let extracted = [];
-    const sectionStats = [];
-    if (versionCovers.length >= 2) {
-      for (let i = 0; i < versionCovers.length; i++) {
-        const startP = versionCovers[i].page + 1;
-        const endP = (i + 1 < versionCovers.length) ? (versionCovers[i + 1].page - 1) : totalPages;
-        let combined = "";
-        for (let p = startP; p <= endP; p++) {
-          combined += `\n<<<PAGE:${p}>>>\n` + pageTexts[p - 1].clean;
-        }
-        const res = parseQuestionsFromSection(combined, versionCovers[i].ver, startP);
-        extracted = extracted.concat(res.parsed);
-        sectionStats.push(res.stats);
-      }
-    } else {
-      const baseVer = versionCovers.length === 1
-        ? versionCovers[0].ver
-        : file.name.replace(/\.pdf$/i, "").slice(0, 20);
+  let extracted = [];
+  const sectionStats = [];
+  if (versionCovers.length >= 2) {
+    for (let i = 0; i < versionCovers.length; i++) {
+      const startP = versionCovers[i].page + 1;
+      const endP = (i + 1 < versionCovers.length) ? (versionCovers[i + 1].page - 1) : totalPages;
       let combined = "";
-      for (const pt of pageTexts) {
-        combined += `\n<<<PAGE:${pt.page}>>>\n` + pt.clean;
+      for (let p = startP; p <= endP; p++) {
+        combined += `\n<<<PAGE:${p}>>>\n` + pageTexts[p - 1].clean;
       }
-      const res = parseQuestionsFromSection(combined, baseVer, 1);
-      extracted = res.parsed;
+      const res = parseQuestionsFromSection(combined, versionCovers[i].ver, startP);
+      extracted = extracted.concat(res.parsed);
       sectionStats.push(res.stats);
     }
+  } else {
+    const baseVer = versionCovers.length === 1
+      ? `${makeShortPdfLabel(file.name)} (${versionCovers[0].ver})`
+      : makeShortPdfLabel(file.name);
+    let combined = "";
+    for (const pt of pageTexts) {
+      combined += `\n<<<PAGE:${pt.page}>>>\n` + pt.clean;
+    }
+    const res = parseQuestionsFromSection(combined, baseVer, 1);
+    extracted = res.parsed;
+    sectionStats.push(res.stats);
+  }
 
-    loadingProgress.style.width = "100%";
+  loadingProgress.style.width = calcOverallPct(1.0) + "%";
 
-    const agg = sectionStats.reduce((acc, s) => {
-      acc.candidates += s.candidates;
-      acc.parsedCount += s.parsedCount;
-      acc.noAnswerCount += s.noAnswerCount;
-      acc.noOptionsCount += s.noOptionsCount;
-      acc.emptyStemCount += s.emptyStemCount;
-      acc.answerMismatchCount += s.answerMismatchCount;
-      acc.skipped = acc.skipped.concat(s.skipped);
-      acc.patterns.add(s.matchedPattern);
-      return acc;
-    }, {
-      candidates: 0, parsedCount: 0, noAnswerCount: 0,
-      noOptionsCount: 0, emptyStemCount: 0, answerMismatchCount: 0,
-      skipped: [], patterns: new Set()
-    });
+  const agg = sectionStats.reduce((acc, s) => {
+    acc.candidates += s.candidates;
+    acc.parsedCount += s.parsedCount;
+    acc.noAnswerCount += s.noAnswerCount;
+    acc.noOptionsCount += s.noOptionsCount;
+    acc.emptyStemCount += s.emptyStemCount;
+    acc.answerMismatchCount += s.answerMismatchCount;
+    acc.skipped = acc.skipped.concat(s.skipped);
+    acc.patterns.add(s.matchedPattern);
+    return acc;
+  }, {
+    candidates: 0, parsedCount: 0, noAnswerCount: 0,
+    noOptionsCount: 0, emptyStemCount: 0, answerMismatchCount: 0,
+    skipped: [], patterns: new Set()
+  });
 
-    if (extracted.length === 0) {
-      loadingOverlay.classList.remove("open");
+  if (extracted.length === 0) {
+    const allCleanText = pageTexts.map(pt => pt.clean).join("\n");
+    const hasAnswerWordAnywhere = /(?:Answer|Correct\s+Answer|Ans|정답)\s*[:：]/i.test(allCleanText);
+    const hasAlphaOptionsAnywhere = /(?:^|\n)[A-D][.)]\s+/m.test(allCleanText);
+    const hasCircledOptionsAnywhere = /[①②③④]/.test(allCleanText);
+    const hasNumericOptionsAnywhere = /(?:^|\n)[1-4]\)\s+/m.test(allCleanText);
 
-      const allCleanText = pageTexts.map(pt => pt.clean).join("\n");
-      const hasAnswerWordAnywhere = /(?:Answer|Correct\s+Answer|Ans|정답)\s*[:：]/i.test(allCleanText);
-      const hasAlphaOptionsAnywhere = /(?:^|\n)[A-D][.)]\s+/m.test(allCleanText);
-      const hasCircledOptionsAnywhere = /[①②③④]/.test(allCleanText);
-      const hasNumericOptionsAnywhere = /(?:^|\n)[1-4]\)\s+/m.test(allCleanText);
+    let code = "ERR_PARSE_NO_QUESTIONS";
+    let title = "PDF에서 시험 문항 형식을 인식하지 못했습니다";
+    let summary = "";
+    const tips = [];
 
-      let code = "ERR_PARSE_NO_QUESTIONS";
-      let title = "PDF에서 시험 문항 형식을 인식하지 못했습니다";
-      let summary = "";
-      const tips = [];
-
-      if (agg.candidates === 0) {
-        code = "ERR_PARSE_NO_QUESTIONS";
-        title = "문항 번호 패턴(NO.1 / QUESTION 1 / Q1. / 1.)을 찾지 못했습니다";
-        summary = "PDF에서 텍스트는 정상 추출되었으나, 문항의 시작을 알리는 번호 표기가 인식되지 않았습니다.";
-        steps.push({ status: "fail", label: "문항 번호 감지", detail: "NO.1 / QUESTION 1 / Q1. / 1. 형식의 문항 시작점 0개 감지" });
-        tips.push("지원되는 문항 시작 형식: 'NO.1 ...', 'QUESTION 1 ...', 'Q1. ...', '1. ...'");
-        tips.push("아래 [원문 텍스트 미리보기]를 열어 문항 번호가 어떤 모양으로 추출되었는지 확인해 주세요.");
-      } else if (agg.noAnswerCount >= agg.candidates * 0.7) {
-        code = "ERR_PARSE_NO_ANSWER";
-        title = "문항은 감지되었으나 각 문항 아래에 정답(Answer:) 표기가 없습니다";
-        summary = `총 ${agg.candidates}개의 문항 후보(패턴: ${Array.from(agg.patterns).join(", ")})를 찾았지만, 그중 ${agg.noAnswerCount}개 문항에서 'Answer:' 또는 '정답:' 줄을 찾지 못했습니다.`;
-        steps.push({ status: "ok", label: "문항 번호 감지", detail: `${agg.candidates}개 후보 감지 (패턴: ${Array.from(agg.patterns).join(", ")})` });
-        steps.push({ status: "fail", label: "정답(Answer:) 매칭", detail: `${agg.noAnswerCount}개 문항에서 정답 표기 누락` });
-        if (!hasAnswerWordAnywhere) {
-          tips.push("이 PDF는 정답이 아예 없는 문제지이거나, 정답이 표/이미지 형태 또는 PDF 맨 끝 정답표에 따로 모아져 있는 형식일 가능성이 높습니다.");
-        } else {
-          tips.push("정답이 각 문항 바로 아래에 'Answer: A' 또는 '정답: ①' 형태로 배치되어 있는지 확인해 주세요.");
-        }
-        tips.push("아래 [원문 텍스트 미리보기]에서 실제 정답이 어떻게 표기되어 있는지 확인해 보세요.");
-      } else if (agg.noOptionsCount > 0 && agg.noOptionsCount >= agg.answerMismatchCount) {
-        code = "ERR_PARSE_NO_OPTIONS";
-        title = "선택지(A.~F. 또는 ①~⑤) 형식을 인식하지 못했습니다";
-        summary = `${agg.candidates}개 문항 후보 중 ${agg.noOptionsCount}개 문항에서 객관식 선택지를 2개 이상 찾지 못했습니다.`;
-        steps.push({ status: "ok", label: "문항 번호 감지", detail: `${agg.candidates}개 후보 감지` });
-        steps.push({ status: "fail", label: "선택지 패턴 감지", detail: `선택지 부족 ${agg.noOptionsCount}건 (A.~F.: ${hasAlphaOptionsAnywhere ? "있음" : "없음"}, ①~⑤: ${hasCircledOptionsAnywhere ? "있음" : "없음"}, 1)~4): ${hasNumericOptionsAnywhere ? "있음" : "없음"})` });
-        tips.push("현재 지원되는 선택지 형식은 'A. / B. / C. / D.', 'A) / B) / C) / D)', '① / ② / ③ / ④' 입니다.");
-        if (hasNumericOptionsAnywhere) {
-          tips.push("이 PDF는 '1) 2) 3) 4)' 숫자 괄호 형식의 선택지를 사용하고 있는 것으로 보입니다.");
-        }
-        tips.push("서술형·단답형 문제집이거나, 선택지가 표(2단 레이아웃)로 깨져서 추출된 경우일 수 있습니다.");
-      } else if (agg.answerMismatchCount > 0) {
-        code = "ERR_PARSE_ANSWER_MISMATCH";
-        title = "정답 표기와 선택지 기호가 서로 일치하지 않습니다";
-        summary = `${agg.candidates}개 문항 후보 중 ${agg.answerMismatchCount}개 문항에서 정답란의 기호가 선택지 기호와 맞지 않아 제외되었습니다.`;
-        steps.push({ status: "ok", label: "문항 및 선택지 감지", detail: `${agg.candidates}개 후보 분석됨` });
-        steps.push({ status: "fail", label: "정답-선택지 대조", detail: `기호 불일치 ${agg.answerMismatchCount}건 (예: 선택지는 A~D인데 정답이 숫자나 단어로 표기됨)` });
-        tips.push("아래 [제외된 문항 상세 목록]에서 어떤 정답 문자열 때문에 불일치가 발생했는지 확인해 주세요.");
+    if (agg.candidates === 0) {
+      code = "ERR_PARSE_NO_QUESTIONS";
+      title = "문항 번호 패턴(NO.1 / QUESTION 1 / Q1. / 1.)을 찾지 못했습니다";
+      summary = "PDF에서 텍스트는 정상 추출되었으나, 문항의 시작을 알리는 번호 표기가 인식되지 않았습니다.";
+      steps.push({ status: "fail", label: "문항 번호 감지", detail: "NO.1 / QUESTION 1 / Q1. / 1. 형식의 문항 시작점 0개 감지" });
+      tips.push("지원되는 문항 시작 형식: 'NO.1 ...', 'QUESTION 1 ...', 'Q1. ...', '1. ...'");
+      tips.push("아래 [원문 텍스트 미리보기]를 열어 문항 번호가 어떤 모양으로 추출되었는지 확인해 주세요.");
+    } else if (agg.noAnswerCount >= agg.candidates * 0.7) {
+      code = "ERR_PARSE_NO_ANSWER";
+      title = "문항은 감지되었으나 각 문항 아래에 정답(Answer:) 표기가 없습니다";
+      summary = `총 ${agg.candidates}개의 문항 후보(패턴: ${Array.from(agg.patterns).join(", ")})를 찾았지만, 그중 ${agg.noAnswerCount}개 문항에서 'Answer:' 또는 '정답:' 줄을 찾지 못했습니다.`;
+      steps.push({ status: "ok", label: "문항 번호 감지", detail: `${agg.candidates}개 후보 감지 (패턴: ${Array.from(agg.patterns).join(", ")})` });
+      steps.push({ status: "fail", label: "정답(Answer:) 매칭", detail: `${agg.noAnswerCount}개 문항에서 정답 표기 누락` });
+      if (!hasAnswerWordAnywhere) {
+        tips.push("이 PDF는 정답이 아예 없는 문제지이거나, 정답이 표/이미지 형태 또는 PDF 맨 끝 정답표에 따로 모아져 있는 형식일 가능성이 높습니다.");
       } else {
-        steps.push({ status: "fail", label: "문항 구조 파싱", detail: `후보 ${agg.candidates}개 중 최종 변환 0개` });
-        summary = "문항, 선택지, 정답을 모두 갖춘 유효한 객관식 문항을 추출하지 못했습니다.";
-        tips.push("아래 [원문 텍스트 미리보기]와 [제외된 문항 상세 목록]을 확인해 주세요.");
+        tips.push("정답이 각 문항 바로 아래에 'Answer: A' 또는 '정답: ①' 형태로 배치되어 있는지 확인해 주세요.");
       }
+      tips.push("아래 [원문 텍스트 미리보기]에서 실제 정답이 어떻게 표기되어 있는지 확인해 보세요.");
+    } else if (agg.noOptionsCount > 0 && agg.noOptionsCount >= agg.answerMismatchCount) {
+      code = "ERR_PARSE_NO_OPTIONS";
+      title = "선택지(A.~F. 또는 ①~⑤) 형식을 인식하지 못했습니다";
+      summary = `${agg.candidates}개 문항 후보 중 ${agg.noOptionsCount}개 문항에서 객관식 선택지를 2개 이상 찾지 못했습니다.`;
+      steps.push({ status: "ok", label: "문항 번호 감지", detail: `${agg.candidates}개 후보 감지` });
+      steps.push({ status: "fail", label: "선택지 패턴 감지", detail: `선택지 부족 ${agg.noOptionsCount}건 (A.~F.: ${hasAlphaOptionsAnywhere ? "있음" : "없음"}, ①~⑤: ${hasCircledOptionsAnywhere ? "있음" : "없음"}, 1)~4): ${hasNumericOptionsAnywhere ? "있음" : "없음"})` });
+      tips.push("현재 지원되는 선택지 형식은 'A. / B. / C. / D.', 'A) / B) / C) / D)', '① / ② / ③ / ④' 입니다.");
+      if (hasNumericOptionsAnywhere) {
+        tips.push("이 PDF는 '1) 2) 3) 4)' 숫자 괄호 형식의 선택지를 사용하고 있는 것으로 보입니다.");
+      }
+      tips.push("서술형·단답형 문제집이거나, 선택지가 표(2단 레이아웃)로 깨져서 추출된 경우일 수 있습니다.");
+    } else if (agg.answerMismatchCount > 0) {
+      code = "ERR_PARSE_ANSWER_MISMATCH";
+      title = "정답 표기와 선택지 기호가 서로 일치하지 않습니다";
+      summary = `${agg.candidates}개 문항 후보 중 ${agg.answerMismatchCount}개 문항에서 정답란의 기호가 선택지 기호와 맞지 않아 제외되었습니다.`;
+      steps.push({ status: "ok", label: "문항 및 선택지 감지", detail: `${agg.candidates}개 후보 분석됨` });
+      steps.push({ status: "fail", label: "정답-선택지 대조", detail: `기호 불일치 ${agg.answerMismatchCount}건 (예: 선택지는 A~D인데 정답이 숫자나 단어로 표기됨)` });
+      tips.push("아래 [제외된 문항 상세 목록]에서 어떤 정답 문자열 때문에 불일치가 발생했는지 확인해 주세요.");
+    } else {
+      steps.push({ status: "fail", label: "문항 구조 파싱", detail: `후보 ${agg.candidates}개 중 최종 변환 0개` });
+      summary = "문항, 선택지, 정답을 모두 갖춘 유효한 객관식 문항을 추출하지 못했습니다.";
+      tips.push("아래 [원문 텍스트 미리보기]와 [제외된 문항 상세 목록]을 확인해 주세요.");
+    }
 
-      return failWithReport({
+    return {
+      ok: false,
+      report: makeReport({
         code,
         title,
         summary,
@@ -5208,91 +5858,216 @@ async function handlePdfFile(file, password = null) {
         skippedItems: agg.skipped,
         sampleText: samplePreview,
         tips
-      });
-    }
+      })
+    };
+  }
 
-    // Success (full or partial)
-    loadedPdfDoc = pdfDoc;
-    activeQuestions = extracted;
-    isCustomPdf = true;
-    activeDatasetTitle = file.name;
-    activeDatasetKey = "pdf_" + file.name.replace(/[^a-zA-Z0-9가-힣._-]/g, "_");
-    solutionOpen = false;
-    lastFailedFile = null;
+  return {
+    ok: true,
+    fileName,
+    fileSizeText,
+    totalPages,
+    totalChars,
+    pdfDoc,
+    extracted,
+    agg,
+    steps,
+    samplePreview
+  };
+}
 
-    examPaused = false;
-    document.getElementById("examPauseModal").classList.remove("open");
-    loadStateForDataset(activeDatasetKey);
-    renderAll(true);
-    if (isExamMode() && !getExamSession().configured) {
-      openExamSetupModal("practice");
-    }
+async function handlePdfFiles(fileList, importMode = "replace", password = null) {
+  const files = Array.from(fileList || []).filter(Boolean);
+  if (files.length === 0) return;
 
-    if (agg.skipped.length > 0) {
-      steps.push({
-        status: "warn",
-        label: "문항 구조 파싱 (일부 제외)",
-        detail: `감지된 후보 ${agg.candidates}개 중 ${extracted.length}문항 로드 성공, ${agg.skipped.length}문항 제외 (정답 누락 ${agg.noAnswerCount}건, 선택지 부족 ${agg.noOptionsCount}건, 정답 불일치 ${agg.answerMismatchCount}건)`
-      });
-      lastDiagReport = {
-        severity: "warn",
-        code: "WARN_PARTIAL_PARSE",
-        title: `일부 문항(${agg.skipped.length}개)이 형식 불일치로 제외되었습니다`,
-        summary: `"${file.name}"에서 총 ${extracted.length}문항을 정상 불러왔습니다. 다만 아래 ${agg.skipped.length}개 문항은 PDF 텍스트 깨짐이나 형식 차이로 인해 자동 제외되었습니다.`,
-        fileName,
-        fileSizeText,
-        totalPages,
-        totalChars,
-        steps,
-        skippedItems: agg.skipped,
-        sampleText: samplePreview,
-        tips: [
-          "제외된 문항 번호의 원문 페이지는 CBT 화면에서 인근 문항의 [📄 원문 PDF] 버튼을 눌러 페이지를 넘겨 확인할 수 있습니다.",
-          "오타·워터마크 겹침으로 인해 특정 문항의 'Answer:'나 'A.' 줄이 깨진 경우에 주로 발생합니다."
-        ]
-      };
-      showToast(
-        `⚠️ "${file.name}" 불러오기 완료 — ${extracted.length}문항 로드 (${agg.skipped.length}개 문항 형식 불일치로 제외됨)`,
-        "warn",
-        "제외된 문항 사유 보기"
-      );
-    } else {
-      lastDiagReport = null;
-      showToast(
-        `✅ "${file.name}" 불러오기 완료 — 총 ${extracted.length}문항 (${totalPages}페이지). 원문 그림이 필요하면 [📄 원문 PDF] 버튼을 누르세요.`,
-        "success"
-      );
+  const loadingOverlay = document.getElementById("loadingOverlay");
+  loadingOverlay.classList.add("open");
+  lastFailedImportMode = importMode;
+
+  const succeeded = [];
+  const failed = [];
+
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      lastFailedFile = f;
+      const res = await parseSinglePdfFile(f, files.length === 1 ? password : null, i + 1, files.length);
+      if (res.ok) {
+        succeeded.push(res);
+      } else {
+        failed.push({ file: f, report: res.report });
+      }
     }
   } catch (err) {
     console.error(err);
-    steps.push({ status: "fail", label: "예기치 못한 오류", detail: `${err.name || "Error"}: ${err.message || String(err)}` });
-    failWithReport({
-      code: "ERR_UNKNOWN",
-      title: "PDF 처리 중 예기치 못한 오류가 발생했습니다",
-      summary: err.message || "PDF를 처리하는 과정에서 브라우저 내부 오류가 발생했습니다.",
-      rawError: `${err.name || "Error"}: ${err.message || String(err)}\n${err.stack || ""}`,
-      tips: [
-        "파일 용량이 매우 크다면 브라우저 탭을 새로고침한 뒤 다시 시도해 주세요.",
-        "하단의 [진단 리포트 복사] 버튼으로 오류 내용을 복사해 두시면 정확한 원인 파악에 도움이 됩니다."
-      ]
+    failed.push({
+      file: files[0],
+      report: {
+        severity: "error",
+        code: "ERR_UNKNOWN",
+        title: "PDF 처리 중 예기치 못한 오류가 발생했습니다",
+        summary: err.message || "PDF를 처리하는 과정에서 브라우저 내부 오류가 발생했습니다.",
+        fileName: files[0] ? files[0].name : "(알 수 없음)",
+        fileSizeText: files[0] ? formatBytes(files[0].size) : "-",
+        totalPages: null,
+        totalChars: null,
+        steps: [{ status: "fail", label: "예기치 못한 오류", detail: `${err.name || "Error"}: ${err.message || String(err)}` }],
+        skippedItems: [],
+        sampleText: "",
+        rawError: `${err.name || "Error"}: ${err.message || String(err)}\n${err.stack || ""}`,
+        tips: ["파일 용량이 매우 크다면 새로고침 후 다시 시도해 주세요."]
+      }
     });
   } finally {
     loadingOverlay.classList.remove("open");
     document.getElementById("pdfFileInput").value = "";
   }
+
+  if (succeeded.length === 0) {
+    if (failed.length > 0) {
+      lastFailedFile = failed[0].file;
+      openDiagModal(failed[0].report);
+      showToast(`❌ [${failed[0].report.code}] ${failed[0].report.title}`, "error", "상세 원인 보기");
+    }
+    return;
+  }
+
+  if (importMode === "replace") {
+    pdfDocsById.clear();
+    loadedSources = [];
+  }
+
+  const existingVerNames = new Set();
+  for (const s of loadedSources) {
+    for (const v of s.versions) existingVerNames.add(v);
+  }
+
+  const newlyAddedVers = [];
+  let totalAddedQuestions = 0;
+  let totalSkipped = [];
+
+  for (const item of succeeded) {
+    const sourceId = `pdf_${nextPdfSourceSeq++}`;
+    pdfDocsById.set(sourceId, { pdfDoc: item.pdfDoc, fileName: item.fileName });
+
+    const rawVersInItem = Array.from(new Set(item.extracted.map(q => q.ver)));
+    const needPrefix = (succeeded.length > 1 || loadedSources.length > 0) && rawVersInItem.length > 1;
+    const shortName = makeShortPdfLabel(item.fileName);
+    const verRenameMap = new Map();
+
+    for (const rv of rawVersInItem) {
+      let cand = needPrefix ? `${shortName} · ${rv}` : rv;
+      if (existingVerNames.has(cand)) {
+        let suffix = 2;
+        while (existingVerNames.has(`${cand} (${suffix})`)) suffix++;
+        cand = `${cand} (${suffix})`;
+      }
+      existingVerNames.add(cand);
+      verRenameMap.set(rv, cand);
+      newlyAddedVers.push(cand);
+    }
+
+    const taggedQuestions = item.extracted.map((q, qi) => {
+      const finalVer = verRenameMap.get(q.ver) || q.ver;
+      return Object.assign({}, q, {
+        id: `${sourceId}-${finalVer}-${q.qno}-${qi + 1}`,
+        ver: finalVer,
+        pdfId: sourceId,
+        pdfName: item.fileName
+      });
+    });
+
+    loadedSources.push({
+      sourceId,
+      isBuiltin: false,
+      fileName: item.fileName,
+      versions: Array.from(verRenameMap.values()),
+      questions: taggedQuestions
+    });
+    totalAddedQuestions += taggedQuestions.length;
+    if (item.agg && item.agg.skipped && item.agg.skipped.length > 0) {
+      totalSkipped = totalSkipped.concat(item.agg.skipped);
+    }
+  }
+
+  lastFailedFile = null;
+  if (importMode === "append") {
+    const prevSel = getSelectedVersionList(state.selectedVersions);
+    rebuildDatasetFromLoadedSources(true);
+    state.selectedVersions = normalizeSelectedVersions(prevSel.concat(newlyAddedVers), true);
+    state.version = getVersionKey(state.selectedVersions);
+    saveState();
+    renderAll(true);
+  } else {
+    rebuildDatasetFromLoadedSources(false);
+    if (succeeded.length > 1) {
+      state.selectedVersions = getAvailableVersions(activeQuestions).map(v => v[0]);
+      state.version = getVersionKey(state.selectedVersions);
+      saveState();
+      renderAll(true);
+    }
+  }
+
+  if (isExamMode() && !getExamSession().configured) {
+    openExamSetupModal("practice");
+  }
+
+  if (failed.length > 0 || totalSkipped.length > 0) {
+    const firstItem = succeeded[0];
+    const failNames = failed.map(x => `${x.file.name}(${x.report.code})`).join(", ");
+    lastDiagReport = failed.length > 0 ? failed[0].report : {
+      severity: "warn",
+      code: "WARN_PARTIAL_PARSE",
+      title: `일부 문항(${totalSkipped.length}개)이 형식 불일치로 제외되었습니다`,
+      summary: `${succeeded.length}개 PDF에서 총 ${totalAddedQuestions}문항을 정상 불러왔습니다. 다만 ${totalSkipped.length}개 문항은 텍스트 깨짐 또는 형식 차이로 제외되었습니다.`,
+      fileName: succeeded.map(s => s.fileName).join(", "),
+      fileSizeText: "-",
+      totalPages: firstItem.totalPages,
+      totalChars: firstItem.totalChars,
+      steps: firstItem.steps,
+      skippedItems: totalSkipped,
+      sampleText: firstItem.samplePreview,
+      tips: [
+        "제외된 문항은 인근 문항의 [📄 원문 PDF] 버튼으로 원문 페이지를 확인할 수 있습니다."
+      ]
+    };
+    const extraMsg = failed.length > 0
+      ? ` (실패 ${failed.length}개: ${failNames})`
+      : ` (${totalSkipped.length}개 문항 형식 불일치 제외)`;
+    showToast(
+      `⚠️ ${succeeded.length}개 PDF 로드 완료 — ${totalAddedQuestions}문항 추가${extraMsg}`,
+      "warn",
+      "상세 원인 보기"
+    );
+  } else {
+    lastDiagReport = null;
+    const actionWord = importMode === "append" ? "추가" : "불러오기";
+    const nameSummary = succeeded.length === 1
+      ? `"${succeeded[0].fileName}"`
+      : `${succeeded.length}개 PDF 파일`;
+    showToast(
+      `✅ ${nameSummary} ${actionWord} 완료 — 총 ${totalAddedQuestions}문항. 상단 [📚 선택] 메뉴에서 1개·여러 개·전체를 자유롭게 고를 수 있습니다.`,
+      "success"
+    );
+  }
+}
+
+async function handlePdfFile(file, password = null) {
+  return handlePdfFiles([file], "replace", password);
 }
 
 /* ==================== PDF Original Page Canvas Viewer ==================== */
 async function renderPdfModalPage() {
-  if (!loadedPdfDoc) return;
-  const total = loadedPdfDoc.numPages;
+  const doc = activePdfModalDoc || loadedPdfDoc;
+  if (!doc) return;
+  const total = doc.numPages;
   pdfModalPage = Math.max(1, Math.min(total, pdfModalPage));
   document.getElementById("pdfPageIndicator").textContent = `${pdfModalPage} / ${total}`;
-  document.getElementById("pdfModalTitle").textContent = `${activeDatasetTitle} — p.${pdfModalPage}`;
+  document.getElementById("pdfModalTitle").textContent = `${activePdfModalTitle || activeDatasetTitle} — p.${pdfModalPage}`;
   document.getElementById("pdfPrevPageBtn").disabled = pdfModalPage <= 1;
   document.getElementById("pdfNextPageBtn").disabled = pdfModalPage >= total;
 
-  const page = await loadedPdfDoc.getPage(pdfModalPage);
+  const page = await doc.getPage(pdfModalPage);
   const viewport = page.getViewport({ scale: pdfModalScale });
   const canvas = document.getElementById("pdfRenderCanvas");
   const ctx = canvas.getContext("2d");
@@ -5301,8 +6076,17 @@ async function renderPdfModalPage() {
   await page.render({ canvasContext: ctx, viewport }).promise;
 }
 
-function openPdfPageModal(pageNum) {
-  if (!loadedPdfDoc) return;
+function openPdfPageModal(pageNum, pdfId = null) {
+  let doc = loadedPdfDoc;
+  let title = activeDatasetTitle;
+  if (pdfId && pdfDocsById.has(pdfId)) {
+    const entry = pdfDocsById.get(pdfId);
+    doc = entry.pdfDoc;
+    title = entry.fileName;
+  }
+  if (!doc) return;
+  activePdfModalDoc = doc;
+  activePdfModalTitle = title;
   pdfModalPage = pageNum || 1;
   document.getElementById("pdfPageModal").classList.add("open");
   renderPdfModalPage();
@@ -5310,27 +6094,26 @@ function openPdfPageModal(pageNum) {
 
 /* ==================== Event Bindings ==================== */
 document.getElementById("loadPdfBtn").addEventListener("click", () => {
+  pdfImportMode = "replace";
+  document.getElementById("pdfFileInput").click();
+});
+
+document.getElementById("addPdfBtn").addEventListener("click", () => {
+  pdfImportMode = "append";
   document.getElementById("pdfFileInput").click();
 });
 
 document.getElementById("pdfFileInput").addEventListener("change", (e) => {
-  if (e.target.files && e.target.files[0]) {
-    handlePdfFile(e.target.files[0]);
+  if (e.target.files && e.target.files.length > 0) {
+    handlePdfFiles(e.target.files, pdfImportMode);
   }
 });
 
 document.getElementById("backBuiltinBtn").addEventListener("click", () => {
-  loadedPdfDoc = null;
-  activeQuestions = BUILTIN_QUESTIONS;
-  isCustomPdf = false;
-  activeDatasetTitle = "NS0-165_Merged_V12.95";
-  activeDatasetKey = "builtin";
-  solutionOpen = false;
-  examPaused = false;
-  document.getElementById("examPauseModal").classList.remove("open");
+  initBuiltinSources();
   lastDiagReport = null;
-  loadStateForDataset("builtin");
-  renderAll(true);
+  closeVerPickerPanel();
+  rebuildDatasetFromLoadedSources(false);
   hideToast();
 });
 
@@ -5391,8 +6174,9 @@ window.addEventListener("drop", (e) => {
   e.preventDefault();
   dragCounter = 0;
   document.getElementById("dropOverlay").classList.remove("open");
-  if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
-    handlePdfFile(e.dataTransfer.files[0]);
+  if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+    const droppedMode = isCustomPdf ? "append" : "replace";
+    handlePdfFiles(e.dataTransfer.files, droppedMode);
   }
 });
 
@@ -5434,21 +6218,87 @@ document.getElementById("modeSelect").addEventListener("change", (e) => {
   setMode(e.target.value);
 });
 
-document.getElementById("versionSelect").addEventListener("change", (e) => {
-  state.version = e.target.value;
-  state.filter = "all";
-  state.currentId = null;
-  solutionOpen = false;
-  examPaused = false;
-  document.getElementById("examPauseModal").classList.remove("open");
-  saveState();
-  if (isExamMode() && !getExamSession().configured) {
-    renderAll(true);
-    openExamSetupModal(null);
+// Multi-Select Version / PDF Picker Panel bindings
+document.getElementById("verPickerBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const panel = document.getElementById("verPickerPanel");
+  if (panel.classList.contains("open")) closeVerPickerPanel();
+  else openVerPickerPanel();
+});
+
+document.getElementById("verPickerPanel").addEventListener("click", (e) => {
+  e.stopPropagation();
+});
+
+document.getElementById("vpCloseBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  closeVerPickerPanel();
+});
+
+document.getElementById("vpSelectAllBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const allVers = getAvailableVersions(activeQuestions).map(v => v[0]);
+  pickerDraftVersions = allVers.slice();
+  syncVerPickerSelectionUI();
+});
+
+document.getElementById("vpAddPdfBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  closeVerPickerPanel();
+  pdfImportMode = "append";
+  document.getElementById("pdfFileInput").click();
+});
+
+document.getElementById("vpApplyBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (pickerDraftVersions.length === 0) return;
+  applySelectedVersions(pickerDraftVersions);
+});
+
+document.getElementById("vpList").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const delBtn = e.target.closest(".vp-del-btn");
+  if (delBtn) {
+    removeLoadedSource(delBtn.dataset.delsrc);
     return;
   }
-  syncExamTimer();
-  renderAll(true);
+  const onlyBtn = e.target.closest(".vp-only-btn");
+  if (onlyBtn) {
+    applySelectedVersions([onlyBtn.dataset.only]);
+    return;
+  }
+  const row = e.target.closest(".vp-row");
+  if (!row) return;
+  e.preventDefault();
+  const ver = row.dataset.ver;
+  const idx = pickerDraftVersions.indexOf(ver);
+  if (idx >= 0) {
+    if (pickerDraftVersions.length <= 1) {
+      showToast("ℹ️ 최소 1개 이상의 문제집/버전을 선택해야 합니다.", "info");
+      return;
+    }
+    pickerDraftVersions.splice(idx, 1);
+  } else {
+    pickerDraftVersions.push(ver);
+  }
+  syncVerPickerSelectionUI();
+});
+
+document.addEventListener("click", (e) => {
+  const panel = document.getElementById("verPickerPanel");
+  const wrap = document.getElementById("verPickerWrap");
+  if (!panel || !panel.classList.contains("open")) return;
+  const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+  const inPanel = path.includes(panel) || (e.target && e.target.closest && !!e.target.closest("#verPickerPanel"));
+  const inWrap = path.includes(wrap) || (e.target && e.target.closest && !!e.target.closest("#verPickerWrap"));
+  if (!inPanel && !inWrap) {
+    closeVerPickerPanel();
+  }
+});
+
+window.addEventListener("resize", () => {
+  const panel = document.getElementById("verPickerPanel");
+  if (panel && panel.classList.contains("open")) positionVerPickerPanel();
 });
 
 // Mock Exam Setup Modal bindings
@@ -5459,17 +6309,47 @@ document.getElementById("examSetupModal").addEventListener("click", (e) => {
 });
 document.getElementById("setupStartBtn").addEventListener("click", startConfiguredExam);
 
-document.getElementById("setupVerSelect").addEventListener("change", (e) => {
-  setupDraft.ver = e.target.value;
-  const poolLen = getPoolQuestions(setupDraft.ver).length;
+document.getElementById("setupVerList").addEventListener("click", (e) => {
+  const card = e.target.closest(".setup-ver-card");
+  if (!card) return;
+  e.preventDefault();
+  const ver = card.dataset.ver;
+  const cur = getSelectedVersionList(setupDraft.selectedVersions);
+  const idx = cur.indexOf(ver);
+  if (idx >= 0) {
+    if (cur.length <= 1) {
+      showToast("ℹ️ 최소 1개 이상의 출제 범위를 선택해야 합니다.", "info");
+      return;
+    }
+    cur.splice(idx, 1);
+  } else {
+    cur.push(ver);
+  }
+  setupDraft.selectedVersions = cur;
+  const poolLen = getPoolQuestions(setupDraft.selectedVersions).length;
   if (setupDraft.count > poolLen) setupDraft.count = poolLen;
   refreshExamSetupUI();
+});
+
+document.getElementById("setupVerAllBtn").addEventListener("click", () => {
+  setupDraft.selectedVersions = getAvailableVersions(activeQuestions).map(v => v[0]);
+  refreshExamSetupUI();
+});
+
+document.getElementById("setupVerFirstBtn").addEventListener("click", () => {
+  const allVers = getAvailableVersions(activeQuestions).map(v => v[0]);
+  if (allVers.length > 0) {
+    setupDraft.selectedVersions = [allVers[0]];
+    const poolLen = getPoolQuestions(setupDraft.selectedVersions).length;
+    if (setupDraft.count > poolLen) setupDraft.count = poolLen;
+    refreshExamSetupUI();
+  }
 });
 
 document.getElementById("setupCountChips").addEventListener("click", (e) => {
   const btn = e.target.closest(".setup-chip");
   if (!btn || btn.disabled) return;
-  const poolLen = getPoolQuestions(setupDraft.ver).length;
+  const poolLen = getPoolQuestions(setupDraft.selectedVersions).length;
   setupDraft.count = btn.dataset.cnt === "ALL" ? poolLen : Number(btn.dataset.cnt);
   refreshExamSetupUI();
 });
@@ -5477,7 +6357,7 @@ document.getElementById("setupCountChips").addEventListener("click", (e) => {
 document.getElementById("setupCountInput").addEventListener("input", (e) => {
   const val = parseInt(e.target.value, 10);
   if (!isNaN(val) && val > 0) {
-    const poolLen = getPoolQuestions(setupDraft.ver).length;
+    const poolLen = getPoolQuestions(setupDraft.selectedVersions).length;
     setupDraft.count = Math.min(poolLen, val);
     refreshExamSetupUI();
   }
@@ -5531,7 +6411,7 @@ document.getElementById("setupPassInput").addEventListener("input", (e) => {
 
 // Quick Presets inside Setup Modal
 document.getElementById("qpStandardBtn").addEventListener("click", () => {
-  const poolLen = getPoolQuestions(setupDraft.ver).length;
+  const poolLen = getPoolQuestions(setupDraft.selectedVersions).length;
   setupDraft.count = Math.min(poolLen, 60);
   setupDraft.extractMode = "random";
   setupDraft.timeMin = 60;
@@ -5540,7 +6420,7 @@ document.getElementById("qpStandardBtn").addEventListener("click", () => {
   refreshExamSetupUI();
 });
 document.getElementById("qpQuickBtn").addEventListener("click", () => {
-  const poolLen = getPoolQuestions(setupDraft.ver).length;
+  const poolLen = getPoolQuestions(setupDraft.selectedVersions).length;
   setupDraft.count = Math.min(poolLen, 30);
   setupDraft.extractMode = "random";
   setupDraft.timeMin = 30;
@@ -5549,7 +6429,7 @@ document.getElementById("qpQuickBtn").addEventListener("click", () => {
   refreshExamSetupUI();
 });
 document.getElementById("qpAllBtn").addEventListener("click", () => {
-  const poolLen = getPoolQuestions(setupDraft.ver).length;
+  const poolLen = getPoolQuestions(setupDraft.selectedVersions).length;
   setupDraft.count = poolLen;
   setupDraft.extractMode = "sequential";
   setupDraft.prioritizeWrong = false;
@@ -5631,7 +6511,7 @@ document.getElementById("resetBtn").addEventListener("click", () => {
     retakeExam();
     return;
   }
-  const vLabel = state.version === "ALL" ? "전체 문항" : state.version;
+  const vLabel = getVersionDisplayLabel(state.selectedVersions, { allWord: "전체 문항" });
   if (!confirm(`[${activeDatasetTitle}] ${vLabel}의 학습 모드 풀이 기록을 초기화할까요? (북마크 및 시험 모드 기록은 유지됩니다)`)) return;
   const vList = getVersionList();
   for (const q of vList) {
@@ -5800,7 +6680,7 @@ document.getElementById("tabletNavToggleBtn").addEventListener("click", () => {
 });
 
 // Auto-collapse mobile toolbar after changing mode/version/lang/file for cleaner UX
-["modeSelect", "versionSelect", "expLangSelect", "loadPdfBtn", "shuffleBtn", "resetBtn"].forEach(id => {
+["modeSelect", "expLangSelect", "loadPdfBtn", "addPdfBtn", "shuffleBtn", "resetBtn"].forEach(id => {
   const el = document.getElementById(id);
   if (el) {
     el.addEventListener(el.tagName === "SELECT" ? "change" : "click", () => {
@@ -5851,14 +6731,19 @@ function isStandaloneApp() {
 }
 
 window.handleAndroidBack = function() {
+  const vp = document.getElementById("verPickerPanel");
+  if (vp && vp.classList.contains("open")) {
+    closeVerPickerPanel();
+    return "HANDLED";
+  }
   const modals = ["imgModal", "pdfPageModal", "diagModal", "examResultModal", "examSetupModal", "examPauseModal", "installGuideModal"];
   for (const mid of modals) {
     const el = document.getElementById(mid);
     if (el && el.classList.contains("open")) {
-      if (mid === "examSetupModal" && typeof cancelExamSetupModal === "function") {
-        cancelExamSetupModal();
-      } else if (mid === "examPauseModal" && typeof resumeExamTimer === "function") {
-        resumeExamTimer();
+      if (mid === "examSetupModal" && typeof closeExamSetupModal === "function") {
+        closeExamSetupModal();
+      } else if (mid === "examPauseModal" && typeof toggleExamPause === "function") {
+        toggleExamPause(false);
       } else {
         el.classList.remove("open");
       }
@@ -5971,6 +6856,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+initBuiltinSources();
 updateAdaptiveLayout();
 updateInstallButtonsVisibility();
 loadTransCacheFromStorage();
