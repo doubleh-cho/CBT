@@ -2,6 +2,7 @@ package com.ontap.cbt;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
@@ -25,6 +26,9 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.webkit.WebViewAssetLoader;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class MainActivity extends AppCompatActivity {
 
     private static final String LOCAL_HOST = "appassets.androidplatform.net";
@@ -42,10 +46,18 @@ public class MainActivity extends AppCompatActivity {
                 Uri[] uris = null;
                 if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
                     Intent data = result.getData();
-                    if (data.getData() != null) {
+                    ClipData clip = data.getClipData();
+                    if (clip != null && clip.getItemCount() > 0) {
+                        List<Uri> picked = new ArrayList<>();
+                        for (int i = 0; i < clip.getItemCount(); i++) {
+                            Uri u = clip.getItemAt(i).getUri();
+                            if (u != null) picked.add(u);
+                        }
+                        if (!picked.isEmpty()) {
+                            uris = picked.toArray(new Uri[0]);
+                        }
+                    } else if (data.getData() != null) {
                         uris = new Uri[]{ data.getData() };
-                    } else if (data.getClipData() != null && data.getClipData().getItemCount() > 0) {
-                        uris = new Uri[]{ data.getClipData().getItemAt(0).getUri() };
                     }
                 }
                 pendingFileCallback.onReceiveValue(uris);
@@ -138,9 +150,10 @@ public class MainActivity extends AppCompatActivity {
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
                 intent.setType("application/pdf");
                 intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "*/*"});
+                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
 
                 try {
-                    filePickerLauncher.launch(Intent.createChooser(intent, "시험 덤프 PDF 파일 선택"));
+                    filePickerLauncher.launch(Intent.createChooser(intent, "시험 덤프 PDF 파일 선택 (길게 눌러 여러 개 선택 가능)"));
                     return true;
                 } catch (Exception e) {
                     pendingFileCallback = null;
