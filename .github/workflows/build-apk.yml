@@ -28,11 +28,11 @@ jobs:
         run: gradle assembleDebug --no-daemon
 
       - name: Rename APK for easy download
-        run: cp app/build/outputs/apk/debug/app-debug.apk NS0-165_CBT_v6.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk PDF_CBT_v7.9.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NS0-165_CBT_v6_APK
-          path: NS0-165_CBT_v6.apk
+          name: PDF_CBT_v7.9_APK
+          path: PDF_CBT_v7.9.apk
           retention-days: 30
