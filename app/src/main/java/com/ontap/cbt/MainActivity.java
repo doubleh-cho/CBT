@@ -4,10 +4,12 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.ViewGroup;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -45,11 +47,22 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String LOCAL_HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + LOCAL_HOST + "/assets/index.html";
+    private static final String AUTH_PREFS = "pdf_cbt_pending_auth";
 
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
     private long lastBackPressMs = 0L;
     private volatile ServerSocket authServerSocket = null;
+
+    // Foreground-safe OAuth token delivery state
+    private volatile boolean isActivityResumed = false;
+    private volatile boolean isWebViewReady = false;
+    private final Object authLock = new Object();
+    private boolean hasPendingAuth = false;
+    private String pendingIdToken = "";
+    private String pendingAccessToken = "";
+    private String pendingErrorMsg = "";
+    private boolean flushScheduled = false;
 
     private final ActivityResultLauncher<Intent> filePickerLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -111,6 +124,10 @@ public class MainActivity extends AppCompatActivity {
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
 
+        CookieManager cm = CookieManager.getInstance();
+        cm.setAcceptCookie(true);
+        cm.setAcceptThirdPartyCookies(webView, true);
+
         webView.addJavascriptInterface(new AndroidAuthBridge(), "AndroidAuthBridge");
 
         final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
@@ -141,10 +158,12 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                isWebViewReady = true;
                 view.evaluateJavascript(
                         "window.__IS_ANDROID_APK__=true;if(typeof updateInstallButtonsVisibility==='function'){updateInstallButtonsVisibility();}if(typeof updateAdaptiveLayout==='function'){updateAdaptiveLayout();}",
                         null
                 );
+                scheduleFlushPendingAuth(650);
             }
         });
 
@@ -207,6 +226,8 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        restorePendingAuthFromPrefs();
+
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
@@ -215,9 +236,70 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        isActivityResumed = true;
+        if (webView != null) {
+            webView.onResume();
+            webView.resumeTimers();
+        }
+        // Delay slightly so Android 12-15 / One UI fully unfreezes app network sockets before Firebase signInWithCredential
+        scheduleFlushPendingAuth(650);
+    }
+
+    @Override
+    protected void onPause() {
+        isActivityResumed = false;
+        super.onPause();
+    }
+
+    @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        scheduleFlushPendingAuth(650);
+    }
+
+    private void savePendingAuthToPrefs(String idToken, String accessToken, String errorMsg) {
+        try {
+            SharedPreferences sp = getSharedPreferences(AUTH_PREFS, MODE_PRIVATE);
+            sp.edit()
+                    .putBoolean("hasPending", true)
+                    .putString("idToken", idToken != null ? idToken : "")
+                    .putString("accessToken", accessToken != null ? accessToken : "")
+                    .putString("errorMsg", errorMsg != null ? errorMsg : "")
+                    .putLong("ts", System.currentTimeMillis())
+                    .apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void clearPendingAuthPrefs() {
+        try {
+            getSharedPreferences(AUTH_PREFS, MODE_PRIVATE).edit().clear().apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void restorePendingAuthFromPrefs() {
+        try {
+            SharedPreferences sp = getSharedPreferences(AUTH_PREFS, MODE_PRIVATE);
+            if (!sp.getBoolean("hasPending", false)) return;
+            long ts = sp.getLong("ts", 0L);
+            if (System.currentTimeMillis() - ts > 180000L) {
+                clearPendingAuthPrefs();
+                return;
+            }
+            synchronized (authLock) {
+                if (!hasPendingAuth) {
+                    hasPendingAuth = true;
+                    pendingIdToken = sp.getString("idToken", "");
+                    pendingAccessToken = sp.getString("accessToken", "");
+                    pendingErrorMsg = sp.getString("errorMsg", "");
+                }
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private void closeAuthServerQuietly() {
@@ -231,14 +313,55 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void deliverGoogleAuthResult(final String idToken, final String accessToken, final String errorMsg) {
+    private void enqueueGoogleAuthResult(final String idToken, final String accessToken, final String errorMsg) {
+        synchronized (authLock) {
+            hasPendingAuth = true;
+            pendingIdToken = idToken != null ? idToken : "";
+            pendingAccessToken = accessToken != null ? accessToken : "";
+            pendingErrorMsg = errorMsg != null ? errorMsg : "";
+        }
+        savePendingAuthToPrefs(idToken, accessToken, errorMsg);
+        if (isActivityResumed && isWebViewReady) {
+            scheduleFlushPendingAuth(450);
+        }
+    }
+
+    private void scheduleFlushPendingAuth(long delayMs) {
+        synchronized (authLock) {
+            if (!hasPendingAuth || flushScheduled) return;
+            if (!isActivityResumed || !isWebViewReady) return;
+            flushScheduled = true;
+        }
         runOnUiThread(() -> {
-            if (webView == null) return;
-            String js = "if(typeof window.__onAndroidGoogleAuth__==='function'){window.__onAndroidGoogleAuth__("
-                    + JSONObject.quote(idToken != null ? idToken : "") + ","
-                    + JSONObject.quote(accessToken != null ? accessToken : "") + ","
-                    + JSONObject.quote(errorMsg != null ? errorMsg : "") + ");}";
-            webView.evaluateJavascript(js, null);
+            if (webView == null) {
+                synchronized (authLock) { flushScheduled = false; }
+                return;
+            }
+            webView.postDelayed(() -> {
+                final String idTok;
+                final String accTok;
+                final String errM;
+                synchronized (authLock) {
+                    flushScheduled = false;
+                    if (!hasPendingAuth || !isActivityResumed || !isWebViewReady) {
+                        return;
+                    }
+                    hasPendingAuth = false;
+                    idTok = pendingIdToken;
+                    accTok = pendingAccessToken;
+                    errM = pendingErrorMsg;
+                    pendingIdToken = "";
+                    pendingAccessToken = "";
+                    pendingErrorMsg = "";
+                }
+                clearPendingAuthPrefs();
+                if (webView == null) return;
+                String js = "if(typeof window.__onAndroidGoogleAuth__==='function'){window.__onAndroidGoogleAuth__("
+                        + JSONObject.quote(idTok) + ","
+                        + JSONObject.quote(accTok) + ","
+                        + JSONObject.quote(errM) + ");}";
+                webView.evaluateJavascript(js, null);
+            }, delayMs);
         });
     }
 
@@ -253,8 +376,9 @@ public class MainActivity extends AppCompatActivity {
                 + ".card{background:#fff;border-radius:16px;padding:28px 24px;max-width:400px;width:100%;text-align:center;box-shadow:0 12px 32px rgba(15,23,42,.12);}"
                 + ".logo{width:56px;height:56px;border-radius:14px;background:linear-gradient(135deg,#2563eb,#6366f1);color:#fff;font-weight:900;font-size:22px;display:inline-flex;align-items:center;justify-content:center;margin-bottom:14px;}"
                 + "h2{margin:0 0 8px;font-size:19px;}p{margin:0 0 20px;font-size:13.5px;color:#64748b;line-height:1.55;}"
-                + "button{width:100%;height:48px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-size:15px;font-weight:800;cursor:pointer;}"
+                + "button,.retBtn{display:flex;align-items:center;justify-content:center;width:100%;height:48px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-size:15px;font-weight:800;cursor:pointer;text-decoration:none;box-sizing:border-box;}"
                 + "button:disabled{opacity:.55;}"
+                + ".retBtn{background:#16a34a;margin-top:14px;display:none;}"
                 + "#msg{margin-top:14px;font-size:13px;font-weight:700;color:#475569;word-break:break-word;}"
                 + ".err{color:#dc2626 !important;}.ok{color:#16a34a !important;}"
                 + "</style></head><body><div class=\"card\">"
@@ -262,11 +386,13 @@ public class MainActivity extends AppCompatActivity {
                 + "<h2>PDF CBT Google 로그인</h2>"
                 + "<p>아래 버튼을 눌러 동기화할 Google 계정을 선택하면 PDF CBT 앱으로 자동 복귀합니다.</p>"
                 + "<button id=\"goBtn\" type=\"button\">🔑 Google 계정 선택하기</button>"
+                + "<a id=\"retBtn\" class=\"retBtn\" href=\"pdfcbt://auth-complete\">📱 PDF CBT 앱으로 돌아가기</a>"
                 + "<div id=\"msg\"></div>"
                 + "</div><script>"
                 + "const cfg=" + safeConfigJson + ";"
                 + "firebase.initializeApp(cfg);"
                 + "const btn=document.getElementById('goBtn');"
+                + "const retBtn=document.getElementById('retBtn');"
                 + "const msg=document.getElementById('msg');"
                 + "async function runLogin(){"
                 + "  btn.disabled=true; msg.className=''; msg.textContent='Google 계정 선택 창을 여는 중...';"
@@ -275,13 +401,14 @@ public class MainActivity extends AppCompatActivity {
                 + "    provider.setCustomParameters({prompt:'select_account'});"
                 + "    const res=await firebase.auth().signInWithPopup(provider);"
                 + "    const cred=res.credential||{};"
-                + "    msg.className='ok'; msg.textContent='✅ 로그인 완료! PDF CBT 앱으로 돌아갑니다...';"
-                + "    await fetch('/done',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:cred.idToken||'',accessToken:cred.accessToken||''})});"
-                + "    setTimeout(()=>{window.location.href='pdfcbt://auth-complete';},250);"
+                + "    msg.className='ok'; msg.textContent='✅ 인증 완료! PDF CBT 앱으로 돌아갑니다...';"
+                + "    await fetch('/done',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:cred.idToken||'',accessToken:cred.accessToken||''})});"
+                + "    retBtn.style.display='flex';"
+                + "    setTimeout(()=>{window.location.href='pdfcbt://auth-complete';},80);"
                 + "  }catch(e){"
                 + "    btn.disabled=false; msg.className='err'; msg.textContent='오류: '+(e.message||e.code||e);"
                 + "    if(e.code!=='auth/popup-closed-by-user'){"
-                + "      fetch('/done',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({error:e.message||e.code||String(e)})}).catch(()=>{});"
+                + "      fetch('/done',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({error:e.message||e.code||String(e)})}).catch(()=>{});"
                 + "    }"
                 + "  }"
                 + "}"
@@ -336,9 +463,10 @@ public class MainActivity extends AppCompatActivity {
                     String idToken = obj.optString("idToken", "");
                     String accessToken = obj.optString("accessToken", "");
                     String error = obj.optString("error", "");
-                    deliverGoogleAuthResult(idToken, accessToken, error);
+                    // Buffer token safely; deliver ONLY after MainActivity returns to foreground (onResume)
+                    enqueueGoogleAuthResult(idToken, accessToken, error);
                 } catch (Exception e) {
-                    deliverGoogleAuthResult("", "", "인증 응답 파싱 실패");
+                    enqueueGoogleAuthResult("", "", "인증 응답 파싱 실패");
                 }
                 byte[] okResp = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
                 String respHead = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + okResp.length + "\r\nConnection: close\r\n\r\n";
@@ -364,6 +492,15 @@ public class MainActivity extends AppCompatActivity {
                 final JSONObject validated = new JSONObject(configJson);
                 final String safeConfig = validated.toString();
                 final String authHtml = buildLoopbackAuthHtml(safeConfig);
+
+                synchronized (authLock) {
+                    hasPendingAuth = false;
+                    pendingIdToken = "";
+                    pendingAccessToken = "";
+                    pendingErrorMsg = "";
+                    flushScheduled = false;
+                }
+                clearPendingAuthPrefs();
 
                 closeAuthServerQuietly();
                 final ServerSocket server = new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"));
@@ -398,11 +535,11 @@ public class MainActivity extends AppCompatActivity {
                         }
                     } catch (Exception e) {
                         closeAuthServerQuietly();
-                        deliverGoogleAuthResult("", "", "외부 브라우저를 열 수 없습니다.");
+                        enqueueGoogleAuthResult("", "", "외부 브라우저를 열 수 없습니다.");
                     }
                 });
             } catch (Exception e) {
-                deliverGoogleAuthResult("", "", "Firebase 설정 형식이 올바르지 않습니다.");
+                enqueueGoogleAuthResult("", "", "Firebase 설정 형식이 올바르지 않습니다.");
             }
         }
     }

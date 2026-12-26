@@ -2974,7 +2974,7 @@
 <header class="topbar">
   <div class="brand-group">
     <span class="brand-badge" id="brandBadge">PDF CBT</span>
-    <span class="version-badge" id="appVersionBadge" title="PDF CBT v7.9">v7.9</span>
+    <span class="version-badge" id="appVersionBadge" title="PDF CBT v8.0">v8.0</span>
     <span class="brand-title" id="brandTitle" title="문제집을 선택하세요">문제집을 선택하세요</span>
   </div>
 
@@ -3385,7 +3385,7 @@
 <script>
 // Snapshot pristine HTML before any DOM mutation so Admin Panel can export clean distribution HTML
 const INITIAL_HTML_SNAPSHOT = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
-const APP_VERSION = "v7.9";
+const APP_VERSION = "v8.0";
 
 /* __FIREBASE_CONFIG_START__ */
 const DEFAULT_FIREBASE_CONFIG = {
@@ -8690,6 +8690,28 @@ async function signInWithGoogleAccount() {
   }
 }
 
+function waitForForegroundAndDelay(ms) {
+  return new Promise((resolve) => {
+    const startTimer = () => setTimeout(resolve, ms);
+    if (document.visibilityState === "visible") {
+      startTimer();
+      return;
+    }
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      document.removeEventListener("visibilitychange", onVis);
+      startTimer();
+    };
+    const onVis = () => {
+      if (document.visibilityState === "visible") finish();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    setTimeout(finish, 2500);
+  });
+}
+
 window.__onAndroidGoogleAuth__ = async function(idToken, accessToken, errMsg) {
   if (errMsg) {
     fbSyncState = "error";
@@ -8704,18 +8726,57 @@ window.__onAndroidGoogleAuth__ = async function(idToken, accessToken, errMsg) {
     updateCloudStatusUI();
     return;
   }
-  try {
-    if (!fbInitialized) await initFirebaseIfConfigured();
-    const cred = firebase.auth.GoogleAuthProvider.credential(idToken || null, accessToken || null);
-    await fbAuth.signInWithCredential(cred);
-    showToast("✅ Google 계정으로 로그인되었습니다! 클라우드 동기화를 시작합니다.", "success");
-  } catch (err) {
-    fbSyncState = "error";
-    fbLastErrorMsg = err.message || err.code || "인증 토큰 처리 실패";
-    updateCloudStatusUI();
+
+  fbSyncState = "syncing";
+  fbLastErrorMsg = "";
+  updateCloudStatusUI();
+  if (document.getElementById("cloudModal").classList.contains("open")) {
     renderCloudModal();
-    showToast(`❌ ${fbLastErrorMsg}`, "error");
   }
+  showToast("🔄 앱 복귀 확인 중... Google 로그인을 마무리하고 있습니다.", "info");
+
+  // Wait until WebView is strictly visible in foreground so Android does not block background sockets
+  await waitForForegroundAndDelay(250);
+
+  const retryDelays = [700, 1400, 2200, 3200];
+  let lastErr = null;
+
+  for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
+    try {
+      if (!fbInitialized) {
+        const ok = await initFirebaseIfConfigured();
+        if (!ok) throw new Error(fbLastErrorMsg || "Firebase 초기화 실패");
+      }
+      const cred = firebase.auth.GoogleAuthProvider.credential(idToken || null, accessToken || null);
+      await fbAuth.signInWithCredential(cred);
+      fbLastErrorMsg = "";
+      showToast("✅ Google 계정으로 로그인되었습니다! 클라우드 동기화를 시작합니다.", "success");
+      return;
+    } catch (err) {
+      lastErr = err;
+      const isNetErr = err && (
+        err.code === "auth/network-request-failed" ||
+        /network|failed to fetch|timeout/i.test(err.message || "")
+      );
+      if (isNetErr && attempt < retryDelays.length) {
+        showToast(`🔄 네트워크 재연결 중... (${attempt + 1}/${retryDelays.length})`, "info");
+        await waitForForegroundAndDelay(retryDelays[attempt]);
+        continue;
+      }
+      break;
+    }
+  }
+
+  fbSyncState = "error";
+  const rawMsg = (lastErr && (lastErr.message || lastErr.code)) ? `${lastErr.message || lastErr.code}` : "인증 토큰 처리 실패";
+  if (lastErr && lastErr.code === "auth/network-request-failed") {
+    fbLastErrorMsg = `${rawMsg} — Wi-Fi 방화벽·VPN·광고차단(프라이빗 DNS)을 끄거나 모바일 데이터로 전환 후 다시 시도해 주세요.`;
+  } else {
+    fbLastErrorMsg = rawMsg;
+  }
+  updateCloudStatusUI();
+  renderCloudModal();
+  showToast(`❌ ${fbLastErrorMsg}`, "error");
 };
 
 async function signInWithEmailPassword(isRegister = false) {
@@ -9471,7 +9532,7 @@ function renderAdminModal() {
       <div style="font-size:14px;font-weight:800;color:var(--primary);">2. 배포용 파일 원클릭 내보내기 (PC · GitHub Pages · APK 공용)</div>
       <div style="font-size:12.5px;color:var(--text);line-height:1.6;">
         위에서 저장한 <code>firebaseConfig</code>가 코드에 자동 내장된 <b><code>index.html</code></b>을 생성합니다.<br>
-        • <b>일반 배포용:</b> <b>설정창·숨김 진입(v7.9 5연타·단축키)이 완전히 제거</b>되어, 다른 사용자가 받아도 설정창이 전혀 보이지 않고 바로 Google 로그인만 사용합니다.<br>
+        • <b>일반 배포용:</b> <b>설정창·숨김 진입(v8.0 5연타·단축키)이 완전히 제거</b>되어, 다른 사용자가 받아도 설정창이 전혀 보이지 않고 바로 Google 로그인만 사용합니다.<br>
         • 생성된 <code>index.html</code>을 GitHub <code>CBT</code> 저장소의 <b><code>app/src/main/assets/index.html</code></b>(APK용)과 루트(PC GitHub Pages용)에 올리면 끝납니다!
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;">
