@@ -8,6 +8,7 @@ import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -26,6 +27,17 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.webkit.WebViewAssetLoader;
 
+import org.json.JSONObject;
+
+import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -37,6 +49,7 @@ public class MainActivity extends AppCompatActivity {
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
     private long lastBackPressMs = 0L;
+    private volatile ServerSocket authServerSocket = null;
 
     private final ActivityResultLauncher<Intent> filePickerLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -97,6 +110,8 @@ public class MainActivity extends AppCompatActivity {
         settings.setTextZoom(100);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+
+        webView.addJavascriptInterface(new AndroidAuthBridge(), "AndroidAuthBridge");
 
         final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -200,6 +215,199 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+    }
+
+    private void closeAuthServerQuietly() {
+        ServerSocket ss = authServerSocket;
+        authServerSocket = null;
+        if (ss != null) {
+            try {
+                ss.close();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void deliverGoogleAuthResult(final String idToken, final String accessToken, final String errorMsg) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String js = "if(typeof window.__onAndroidGoogleAuth__==='function'){window.__onAndroidGoogleAuth__("
+                    + JSONObject.quote(idToken != null ? idToken : "") + ","
+                    + JSONObject.quote(accessToken != null ? accessToken : "") + ","
+                    + JSONObject.quote(errorMsg != null ? errorMsg : "") + ");}";
+            webView.evaluateJavascript(js, null);
+        });
+    }
+
+    private String buildLoopbackAuthHtml(String safeConfigJson) {
+        return "<!DOCTYPE html><html lang=\"ko\"><head><meta charset=\"UTF-8\">"
+                + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+                + "<title>PDF CBT - Google 로그인</title>"
+                + "<script src=\"https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js\"></script>"
+                + "<script src=\"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js\"></script>"
+                + "<style>"
+                + "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f1f5f9;color:#0f172a;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;box-sizing:border-box;}"
+                + ".card{background:#fff;border-radius:16px;padding:28px 24px;max-width:400px;width:100%;text-align:center;box-shadow:0 12px 32px rgba(15,23,42,.12);}"
+                + ".logo{width:56px;height:56px;border-radius:14px;background:linear-gradient(135deg,#2563eb,#6366f1);color:#fff;font-weight:900;font-size:22px;display:inline-flex;align-items:center;justify-content:center;margin-bottom:14px;}"
+                + "h2{margin:0 0 8px;font-size:19px;}p{margin:0 0 20px;font-size:13.5px;color:#64748b;line-height:1.55;}"
+                + "button{width:100%;height:48px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-size:15px;font-weight:800;cursor:pointer;}"
+                + "button:disabled{opacity:.55;}"
+                + "#msg{margin-top:14px;font-size:13px;font-weight:700;color:#475569;word-break:break-word;}"
+                + ".err{color:#dc2626 !important;}.ok{color:#16a34a !important;}"
+                + "</style></head><body><div class=\"card\">"
+                + "<div class=\"logo\">CBT</div>"
+                + "<h2>PDF CBT Google 로그인</h2>"
+                + "<p>아래 버튼을 눌러 동기화할 Google 계정을 선택하면 PDF CBT 앱으로 자동 복귀합니다.</p>"
+                + "<button id=\"goBtn\" type=\"button\">🔑 Google 계정 선택하기</button>"
+                + "<div id=\"msg\"></div>"
+                + "</div><script>"
+                + "const cfg=" + safeConfigJson + ";"
+                + "firebase.initializeApp(cfg);"
+                + "const btn=document.getElementById('goBtn');"
+                + "const msg=document.getElementById('msg');"
+                + "async function runLogin(){"
+                + "  btn.disabled=true; msg.className=''; msg.textContent='Google 계정 선택 창을 여는 중...';"
+                + "  try{"
+                + "    const provider=new firebase.auth.GoogleAuthProvider();"
+                + "    provider.setCustomParameters({prompt:'select_account'});"
+                + "    const res=await firebase.auth().signInWithPopup(provider);"
+                + "    const cred=res.credential||{};"
+                + "    msg.className='ok'; msg.textContent='✅ 로그인 완료! PDF CBT 앱으로 돌아갑니다...';"
+                + "    await fetch('/done',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:cred.idToken||'',accessToken:cred.accessToken||''})});"
+                + "    setTimeout(()=>{window.location.href='pdfcbt://auth-complete';},250);"
+                + "  }catch(e){"
+                + "    btn.disabled=false; msg.className='err'; msg.textContent='오류: '+(e.message||e.code||e);"
+                + "    if(e.code!=='auth/popup-closed-by-user'){"
+                + "      fetch('/done',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({error:e.message||e.code||String(e)})}).catch(()=>{});"
+                + "    }"
+                + "  }"
+                + "}"
+                + "btn.addEventListener('click',runLogin);"
+                + "</script></body></html>";
+    }
+
+    private void handleLoopbackClient(Socket client, String authHtml) {
+        try (Socket s = client) {
+            s.setSoTimeout(15000);
+            InputStream in = new BufferedInputStream(s.getInputStream());
+            ByteArrayOutputStream headerBuf = new ByteArrayOutputStream();
+            int prev = -1, cur;
+            int crlfCount = 0;
+            while ((cur = in.read()) != -1) {
+                headerBuf.write(cur);
+                if (headerBuf.size() > 32768) break;
+                if (prev == '\r' && cur == '\n') {
+                    crlfCount++;
+                    if (crlfCount == 2) break;
+                } else if (cur != '\r') {
+                    crlfCount = 0;
+                }
+                prev = cur;
+            }
+            String headerText = headerBuf.toString("UTF-8");
+            String[] lines = headerText.split("\r\n");
+            if (lines.length == 0) return;
+            String reqLine = lines[0];
+            int contentLen = 0;
+            for (String line : lines) {
+                if (line.toLowerCase().startsWith("content-length:")) {
+                    try {
+                        contentLen = Integer.parseInt(line.substring(15).trim());
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+
+            OutputStream out = s.getOutputStream();
+            if (reqLine.startsWith("POST /done")) {
+                byte[] bodyBytes = new byte[Math.min(contentLen, 65536)];
+                int readTotal = 0;
+                while (readTotal < bodyBytes.length) {
+                    int r = in.read(bodyBytes, readTotal, bodyBytes.length - readTotal);
+                    if (r <= 0) break;
+                    readTotal += r;
+                }
+                String bodyStr = new String(bodyBytes, 0, readTotal, StandardCharsets.UTF_8);
+                try {
+                    JSONObject obj = new JSONObject(bodyStr);
+                    String idToken = obj.optString("idToken", "");
+                    String accessToken = obj.optString("accessToken", "");
+                    String error = obj.optString("error", "");
+                    deliverGoogleAuthResult(idToken, accessToken, error);
+                } catch (Exception e) {
+                    deliverGoogleAuthResult("", "", "인증 응답 파싱 실패");
+                }
+                byte[] okResp = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
+                String respHead = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + okResp.length + "\r\nConnection: close\r\n\r\n";
+                out.write(respHead.getBytes(StandardCharsets.UTF_8));
+                out.write(okResp);
+                out.flush();
+                closeAuthServerQuietly();
+            } else {
+                byte[] htmlBytes = authHtml.getBytes(StandardCharsets.UTF_8);
+                String respHead = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=UTF-8\r\nCache-Control: no-store\r\nContent-Length: " + htmlBytes.length + "\r\nConnection: close\r\n\r\n";
+                out.write(respHead.getBytes(StandardCharsets.UTF_8));
+                out.write(htmlBytes);
+                out.flush();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private class AndroidAuthBridge {
+        @JavascriptInterface
+        public void startGoogleLogin(final String configJson) {
+            try {
+                final JSONObject validated = new JSONObject(configJson);
+                final String safeConfig = validated.toString();
+                final String authHtml = buildLoopbackAuthHtml(safeConfig);
+
+                closeAuthServerQuietly();
+                final ServerSocket server = new ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"));
+                server.setSoTimeout(180000);
+                authServerSocket = server;
+                final int port = server.getLocalPort();
+
+                Thread serverThread = new Thread(() -> {
+                    try {
+                        while (!server.isClosed()) {
+                            Socket client = server.accept();
+                            new Thread(() -> handleLoopbackClient(client, authHtml)).start();
+                        }
+                    } catch (IOException ignored) {
+                    } finally {
+                        closeAuthServerQuietly();
+                    }
+                });
+                serverThread.setDaemon(true);
+                serverThread.start();
+
+                runOnUiThread(() -> {
+                    try {
+                        Uri authUri = Uri.parse("http://localhost:" + port + "/auth");
+                        Intent chromeIntent = new Intent(Intent.ACTION_VIEW, authUri);
+                        chromeIntent.setPackage("com.android.chrome");
+                        try {
+                            startActivity(chromeIntent);
+                        } catch (Exception noChrome) {
+                            Intent fallback = new Intent(Intent.ACTION_VIEW, authUri);
+                            startActivity(fallback);
+                        }
+                    } catch (Exception e) {
+                        closeAuthServerQuietly();
+                        deliverGoogleAuthResult("", "", "외부 브라우저를 열 수 없습니다.");
+                    }
+                });
+            } catch (Exception e) {
+                deliverGoogleAuthResult("", "", "Firebase 설정 형식이 올바르지 않습니다.");
+            }
+        }
+    }
+
+    @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         if (webView != null) {
@@ -224,6 +432,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        closeAuthServerQuietly();
         if (pendingFileCallback != null) {
             pendingFileCallback.onReceiveValue(null);
             pendingFileCallback = null;
