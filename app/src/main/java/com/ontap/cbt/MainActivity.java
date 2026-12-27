@@ -3,7 +3,11 @@ package com.ontap.cbt;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintManager;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.net.Uri;
@@ -51,6 +55,8 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
+    private String pendingExportContent = null;
+    private String pendingExportFileName = null;
     private long lastBackPressMs = 0L;
     private volatile ServerSocket authServerSocket = null;
 
@@ -88,6 +94,36 @@ public class MainActivity extends AppCompatActivity {
                 }
                 pendingFileCallback.onReceiveValue(uris);
                 pendingFileCallback = null;
+            });
+
+    private final ActivityResultLauncher<Intent> fileSaverLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                final String content = pendingExportContent;
+                final String fname = pendingExportFileName;
+                pendingExportContent = null;
+                pendingExportFileName = null;
+                if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null || content == null) {
+                    return;
+                }
+                final Uri targetUri = result.getData().getData();
+                new Thread(() -> {
+                    try (OutputStream os = getContentResolver().openOutputStream(targetUri)) {
+                        if (os == null) throw new IOException("출력 스트림을 열 수 없습니다.");
+                        os.write(content.getBytes(StandardCharsets.UTF_8));
+                        os.flush();
+                        runOnUiThread(() -> Toast.makeText(
+                                MainActivity.this,
+                                "파일 저장 완료: " + (fname != null ? fname : ""),
+                                Toast.LENGTH_SHORT
+                        ).show());
+                    } catch (Exception e) {
+                        runOnUiThread(() -> Toast.makeText(
+                                MainActivity.this,
+                                "파일 저장 실패: " + e.getMessage(),
+                                Toast.LENGTH_LONG
+                        ).show());
+                    }
+                }).start();
             });
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -541,6 +577,47 @@ public class MainActivity extends AppCompatActivity {
             } catch (Exception e) {
                 enqueueGoogleAuthResult("", "", "Firebase 설정 형식이 올바르지 않습니다.");
             }
+        }
+
+        @JavascriptInterface
+        public void saveTextFile(final String fileName, final String content, final String mimeType) {
+            runOnUiThread(() -> {
+                try {
+                    String safeName = (fileName == null || fileName.trim().isEmpty()) ? "export.txt" : fileName.trim();
+                    String safeMime = (mimeType == null || mimeType.trim().isEmpty()) ? "application/octet-stream" : mimeType.trim();
+                    pendingExportContent = (content != null) ? content : "";
+                    pendingExportFileName = safeName;
+
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType(safeMime);
+                    intent.putExtra(Intent.EXTRA_TITLE, safeName);
+                    fileSaverLauncher.launch(intent);
+                } catch (Exception e) {
+                    pendingExportContent = null;
+                    pendingExportFileName = null;
+                    Toast.makeText(MainActivity.this, "파일 저장 창을 열 수 없습니다: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void printPage(final String jobName) {
+            runOnUiThread(() -> {
+                if (webView == null) return;
+                try {
+                    PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                    if (printManager == null) {
+                        Toast.makeText(MainActivity.this, "이 기기에서 인쇄 서비스를 사용할 수 없습니다.", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    String safeJob = (jobName == null || jobName.trim().isEmpty()) ? "PDF_CBT_Notes" : jobName.trim();
+                    PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter(safeJob);
+                    printManager.print(safeJob, adapter, new PrintAttributes.Builder().build());
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "인쇄/PDF 저장 실행 실패: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
         }
     }
 
