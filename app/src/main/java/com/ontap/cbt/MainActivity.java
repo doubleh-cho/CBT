@@ -11,6 +11,7 @@ import android.print.PrintManager;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.net.Uri;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
@@ -31,6 +32,11 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewAssetLoader;
 
 import org.json.JSONObject;
@@ -53,6 +59,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String START_URL = "https://" + LOCAL_HOST + "/assets/index.html";
     private static final String AUTH_PREFS = "pdf_cbt_pending_auth";
 
+    private FrameLayout rootLayout;
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
     private String pendingExportContent = null;
@@ -131,19 +138,35 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        FrameLayout root = new FrameLayout(this);
-        root.setLayoutParams(new FrameLayout.LayoutParams(
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+
+        rootLayout = new FrameLayout(this);
+        rootLayout.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
+        rootLayout.setBackgroundColor(Color.parseColor("#FFFFFF"));
 
         webView = new WebView(this);
         webView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
-        root.addView(webView);
-        setContentView(root);
+        rootLayout.addView(webView);
+        setContentView(rootLayout);
+
+        // Android 15 (targetSdk 35) Edge-to-Edge WindowInsets: prevent status bar / cutout / nav bar / IME overlap
+        ViewCompat.setOnApplyWindowInsetsListener(rootLayout, (v, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars()
+                            | WindowInsetsCompat.Type.displayCutout()
+                            | WindowInsetsCompat.Type.ime()
+            );
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+        ViewCompat.requestApplyInsets(rootLayout);
+        applyNativeSystemBarsTheme("light");
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -196,7 +219,7 @@ public class MainActivity extends AppCompatActivity {
                 super.onPageFinished(view, url);
                 isWebViewReady = true;
                 view.evaluateJavascript(
-                        "window.__IS_ANDROID_APK__=true;if(typeof updateInstallButtonsVisibility==='function'){updateInstallButtonsVisibility();}if(typeof updateAdaptiveLayout==='function'){updateAdaptiveLayout();}",
+                        "window.__IS_ANDROID_APK__=true;if(typeof setReadingTheme==='function'&&typeof state!=='undefined'){setReadingTheme(state.readingTheme||(state.dark?'dark':'light'));}if(typeof updateAdaptiveLayout==='function'){updateAdaptiveLayout();}",
                         null
                 );
                 scheduleFlushPendingAuth(650);
@@ -216,14 +239,37 @@ public class MainActivity extends AppCompatActivity {
                 }
                 pendingFileCallback = filePathCallback;
 
+                boolean isJsonRequest = false;
+                boolean allowMultiple = true;
+                if (fileChooserParams != null) {
+                    String[] accepts = fileChooserParams.getAcceptTypes();
+                    if (accepts != null) {
+                        for (String a : accepts) {
+                            if (a != null && a.toLowerCase().contains("json")) {
+                                isJsonRequest = true;
+                                break;
+                            }
+                        }
+                    }
+                    allowMultiple = !isJsonRequest && (fileChooserParams.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                }
+
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.setType("application/pdf");
-                intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "*/*"});
-                intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                if (isJsonRequest) {
+                    intent.setType("*/*");
+                    intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/plain", "*/*"});
+                } else {
+                    intent.setType("application/pdf");
+                    intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "*/*"});
+                    intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple);
+                }
 
+                String chooserTitle = isJsonRequest
+                        ? "PDF CBT 백업 JSON 파일 선택"
+                        : "시험 덤프 PDF 파일 선택 (길게 눌러 여러 개 선택 가능)";
                 try {
-                    filePickerLauncher.launch(Intent.createChooser(intent, "시험 덤프 PDF 파일 선택 (길게 눌러 여러 개 선택 가능)"));
+                    filePickerLauncher.launch(Intent.createChooser(intent, chooserTitle));
                     return true;
                 } catch (Exception e) {
                     pendingFileCallback = null;
@@ -618,6 +664,32 @@ public class MainActivity extends AppCompatActivity {
                     Toast.makeText(MainActivity.this, "인쇄/PDF 저장 실행 실패: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void setSystemBarsTheme(final String themeName) {
+            runOnUiThread(() -> applyNativeSystemBarsTheme(themeName));
+        }
+    }
+
+    private void applyNativeSystemBarsTheme(final String themeName) {
+        try {
+            final boolean isDark = "dark".equalsIgnoreCase(themeName);
+            final boolean isSepia = "sepia".equalsIgnoreCase(themeName);
+            final int barColor = isDark
+                    ? Color.parseColor("#131C2E")
+                    : (isSepia ? Color.parseColor("#FBF7EF") : Color.parseColor("#FFFFFF"));
+            if (rootLayout != null) {
+                rootLayout.setBackgroundColor(barColor);
+            }
+            getWindow().setStatusBarColor(barColor);
+            getWindow().setNavigationBarColor(barColor);
+            WindowInsetsControllerCompat ctrl = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+            if (ctrl != null) {
+                ctrl.setAppearanceLightStatusBars(!isDark);
+                ctrl.setAppearanceLightNavigationBars(!isDark);
+            }
+        } catch (Exception ignored) {
         }
     }
 
