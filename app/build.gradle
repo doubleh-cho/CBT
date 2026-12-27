@@ -10,8 +10,8 @@ android {
         applicationId "com.ontap.cbt.ns0165"
         minSdk 24
         targetSdk 35
-        versionCode 30
-        versionName "1.1.1P1"
+        versionCode 31
+        versionName "1.1.1P2"
     }
 
     buildTypes {

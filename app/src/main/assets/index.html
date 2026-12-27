@@ -7013,7 +7013,7 @@
       </span>
       <span class="brand-text">PDF CBT</span>
     </button>
-    <span class="version-badge" id="appVersionBadge" title="PDF CBT 1.1.1P1">1.1.1P1</span>
+    <span class="version-badge" id="appVersionBadge" title="PDF CBT 1.1.1P2">1.1.1P2</span>
     <span class="header-divider study-only"></span>
     <button type="button" id="homeDashBtn" class="btn-main-home study-only" title="메인화면으로 돌아가기">
       <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path></svg>
@@ -7815,7 +7815,7 @@
 <script>
 // Snapshot pristine HTML before any DOM mutation so Admin Panel can export clean distribution HTML
 const INITIAL_HTML_SNAPSHOT = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
-const APP_VERSION = "1.1.1P1";
+const APP_VERSION = "1.1.1P2";
 
 /* __FIREBASE_CONFIG_START__ */
 const DEFAULT_FIREBASE_CONFIG = {
@@ -10658,19 +10658,18 @@ async function removeLoadedSource(sourceId) {
   if (!target) return;
   const signedIn = !!(fbUser && fbDb);
   const confirmMsg = signedIn
-    ? `"${target.fileName}" 문제집을 제거할까요?\n\n[확인]을 누르면 이 기기와 클라우드(Firebase) 모두에서 삭제됩니다.`
+    ? `"${target.fileName}" 문제집을 제거할까요?\n\n[확인]을 누르면 이 기기와 클라우드(Firebase) 및 연결된 모든 기기에서 삭제됩니다.`
     : `"${target.fileName}" 문제집을 목록에서 제거할까요?`;
   if (!confirm(confirmMsg)) return;
 
-  loadedSources = loadedSources.filter(s => s.sourceId !== sourceId);
-  pdfDocsById.delete(sourceId);
-  await idbDeleteDeck(sourceId).catch(() => {});
+  const delTs = Date.now();
+  await purgeDeckFromLocalDevice(sourceId, delTs);
   if (signedIn) {
-    deleteDeckFromCloud(sourceId).catch(err => console.warn("Cloud deck delete err:", err));
+    await deleteDeckFromCloud(sourceId, delTs).catch(err => console.warn("Cloud deck delete err:", err));
   }
   rebuildDatasetFromLoadedSources(true);
   closeVerPickerPanel();
-  showToast(`"${target.fileName}"이(가) 제거되었습니다.`, "info");
+  showToast(`"${target.fileName}"이(가) 삭제되었습니다.`, "info");
 }
 
 function loadDeckProgressLocal(deckId) {
@@ -13669,7 +13668,9 @@ function renderHomeDashboard(card) {
       const did = btn.dataset.dashDelRemote;
       const meta = fbCloudDecksCache.get(did);
       if (!confirm(`"${meta ? meta.fileName : did}" 문제집을 클라우드에서 영구 삭제할까요?`)) return;
-      await deleteDeckFromCloud(did);
+      const delTs = Date.now();
+      await purgeDeckFromLocalDevice(did, delTs);
+      await deleteDeckFromCloud(did, delTs).catch(() => {});
       renderAll(false);
       showToast("클라우드에서 문제집이 삭제되었습니다.", "info");
     });
@@ -15938,6 +15939,7 @@ function triggerPdfImport() {
 function rebuildDatasetFromLoadedSources(preserveSelection = false) {
   if (loadedSources.length === 0) {
     isCustomPdf = false;
+    showHomeDashboard = true;
     activeQuestions = [];
     activeDatasetTitle = "문제집을 선택하세요";
     activeDatasetKey = "empty";
@@ -15948,6 +15950,12 @@ function rebuildDatasetFromLoadedSources(preserveSelection = false) {
     state.selectedVersions = [];
     state.version = "ALL";
     state.currentId = null;
+    state.records = {};
+    state.bookmarks = {};
+    state.notes = {};
+    state.overrides = {};
+    state.eliminated = {};
+    state.examSessions = {};
     document.getElementById("examPauseModal").classList.remove("open");
     populateVersionDropdown(true);
     syncExamTimer();
@@ -16527,6 +16535,8 @@ async function handlePdfFiles(fileList, importMode = "replace", password = null,
       });
     });
 
+    clearDeckDeletedLocal(sourceId);
+    fbCloudDeletedMap.delete(sourceId);
     const newSrcObj = {
       sourceId,
       isBuiltin: false,
@@ -18131,7 +18141,78 @@ let fbSyncState = "idle";
 let fbLastSyncAt = 0;
 let fbLastErrorMsg = "";
 let fbCloudDecksCache = new Map();
+let fbCloudDeletedMap = new Map(); // deckId -> deletedAt timestamp from Firestore tombstones
+const DELETED_DECKS_KEY = STORAGE_PREFIX + "deleted_decks_v1";
+let localDeletedDecks = {}; // { [deckId]: deletedAt } persisted locally for offline/cross-device deletion consistency
 let fbProgressSyncTimer = null;
+
+function loadDeletedDecksLocal() {
+  try {
+    const raw = localStorage.getItem(DELETED_DECKS_KEY);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj === "object") {
+        localDeletedDecks = obj;
+        return;
+      }
+    }
+  } catch (e) {}
+  localDeletedDecks = {};
+}
+
+function saveDeletedDecksLocal() {
+  try {
+    // Keep most recent 200 tombstones
+    const entries = Object.entries(localDeletedDecks)
+      .filter(([, ts]) => typeof ts === "number" && ts > 0)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 200);
+    localDeletedDecks = Object.fromEntries(entries);
+    safeLocalStorageSet(DELETED_DECKS_KEY, JSON.stringify(localDeletedDecks));
+  } catch (e) {}
+}
+
+function markDeckDeletedLocal(deckId, ts = Date.now()) {
+  if (!deckId) return;
+  const prev = Number(localDeletedDecks[deckId]) || 0;
+  localDeletedDecks[deckId] = Math.max(prev, Number(ts) || Date.now());
+  saveDeletedDecksLocal();
+}
+
+function clearDeckDeletedLocal(deckId) {
+  if (!deckId || !localDeletedDecks[deckId]) return;
+  delete localDeletedDecks[deckId];
+  saveDeletedDecksLocal();
+}
+
+async function purgeDeckFromLocalDevice(deckId, deletedAt = Date.now()) {
+  if (!deckId) return false;
+  markDeckDeletedLocal(deckId, deletedAt);
+  let removed = false;
+  const target = loadedSources.find(s => s.sourceId === deckId);
+  if (target) {
+    const qIdSet = new Set((target.questions || []).map(q => q.id));
+    for (const qid of qIdSet) {
+      if (state.records) delete state.records[qid];
+      if (state.bookmarks) delete state.bookmarks[qid];
+      if (state.notes) delete state.notes[qid];
+      if (state.overrides) delete state.overrides[qid];
+      if (state.eliminated) delete state.eliminated[qid];
+    }
+    loadedSources = loadedSources.filter(s => s.sourceId !== deckId);
+    removed = true;
+  }
+  pdfDocsById.delete(deckId);
+  await idbDeleteDeck(deckId).catch(() => {});
+  try {
+    localStorage.removeItem(STORAGE_PREFIX + "deckprog_" + deckId);
+  } catch (e) {}
+  if (lastStudied && lastStudied.sourceId === deckId) {
+    lastStudied = null;
+    try { localStorage.removeItem(LAST_STUDIED_KEY); } catch (e) {}
+  }
+  return removed;
+}
 let fbSyncInProgress = false;
 let fbUnsubDecks = null;
 let fbUnsubProgress = null;
@@ -18276,6 +18357,7 @@ async function initFirebaseIfConfigured() {
       } else {
         stopCloudListeners();
         fbCloudDecksCache.clear();
+  fbCloudDeletedMap.clear();
         fbSyncState = "idle";
       }
       updateCloudStatusUI();
@@ -18550,6 +18632,7 @@ async function signOutCloudAccount(wipeDeviceCache = false) {
     TRANS_MEM_CACHE.clear();
     examHistory = [];
     dailyActivity = {};
+    localDeletedDecks = {};
     lastStudied = null;
     await idbClearAllLocalData();
     try {
@@ -18620,10 +18703,13 @@ async function uploadDeckToCloud(srcObj) {
       chunkCount: chunks.length,
       hasImages: clean.hasImages,
       updatedAt: clean.updatedAt || Date.now(),
-      deleted: false
+      deleted: false,
+      deletedAt: 0
     };
     await deckRef.set(meta);
 
+    clearDeckDeletedLocal(clean.sourceId);
+    fbCloudDeletedMap.delete(clean.sourceId);
     srcObj.syncedToCloud = true;
     fbCloudDecksCache.set(clean.sourceId, meta);
     await idbSaveDeck(srcObj).catch(() => {});
@@ -18680,19 +18766,29 @@ async function downloadDeckFromCloud(meta) {
   }
 }
 
-async function deleteDeckFromCloud(deckId) {
+async function deleteDeckFromCloud(deckId, deletedAt = Date.now()) {
   if (!fbUser || !fbDb || !deckId) return;
+  const delTs = Number(deletedAt) || Date.now();
+  markDeckDeletedLocal(deckId, delTs);
+  fbCloudDecksCache.delete(deckId);
+  fbCloudDeletedMap.set(deckId, delTs);
   const deckRef = fbDb.collection("users").doc(fbUser.uid).collection("decks").doc(deckId);
   try {
+    // Write deletion tombstone FIRST so other devices immediately remove the deck and NEVER resurrect it
+    await deckRef.set({
+      deckId,
+      deleted: true,
+      deletedAt: delTs,
+      updatedAt: delTs
+    }, { merge: true });
     const chunksSnap = await deckRef.collection("chunks").get();
     const delTasks = [];
     chunksSnap.forEach(d => delTasks.push(d.ref.delete()));
     await Promise.all(delTasks);
-    await deckRef.set({ deckId, deleted: true, updatedAt: Date.now() }, { merge: true });
     await fbDb.collection("users").doc(fbUser.uid).collection("progress").doc(deckId).delete().catch(() => {});
-    fbCloudDecksCache.delete(deckId);
   } catch (err) {
     console.warn("deleteDeckFromCloud err:", err);
+    throw err;
   }
 }
 
@@ -19154,39 +19250,92 @@ async function fullSyncWithCloud(manualTrigger = false) {
   try {
     const userRef = fbDb.collection("users").doc(fbUser.uid);
 
-    // 1. Sync Decks (Download missing/updated decks, sync folders, upload new local decks)
+    // 1. Sync Decks with Tombstone-Aware Deletion Reconciliation (prevents PC/Mobile zombie resurrection)
     const decksSnap = await userRef.collection("decks").get();
     fbCloudDecksCache.clear();
+    fbCloudDeletedMap.clear();
     const remoteDecks = [];
     decksSnap.forEach(doc => {
       const d = doc.data();
-      if (d && d.deckId && !d.deleted) {
+      if (!d || !d.deckId) return;
+      if (d.deleted) {
+        const delTs = Math.max(Number(d.deletedAt) || 0, Number(d.updatedAt) || 0, 1);
+        fbCloudDeletedMap.set(d.deckId, delTs);
+      } else {
         fbCloudDecksCache.set(d.deckId, d);
         remoteDecks.push(d);
       }
     });
 
-    for (const localSrc of loadedSources) {
-      const remoteMeta = fbCloudDecksCache.get(localSrc.sourceId);
-      if (!remoteMeta || (!localSrc.syncedToCloud && (localSrc.updatedAt || 0) > (remoteMeta.updatedAt || 0))) {
+    // 1a. Enforce pending local deletions against older cloud copies
+    for (const [delId, locDelTs] of Object.entries(localDeletedDecks)) {
+      const rMeta = fbCloudDecksCache.get(delId);
+      if (rMeta) {
+        if (locDelTs >= (Number(rMeta.updatedAt) || 0)) {
+          await deleteDeckFromCloud(delId, locDelTs).catch(() => {});
+          const rIdx = remoteDecks.findIndex(x => x.deckId === delId);
+          if (rIdx >= 0) remoteDecks.splice(rIdx, 1);
+        } else {
+          // Another device explicitly re-uploaded a newer copy after deletion
+          clearDeckDeletedLocal(delId);
+        }
+      }
+    }
+
+    // 1b. Reconcile local decks: respect cloud tombstones AND purge previously-synced decks missing from cloud
+    let removedCount = 0;
+    for (const localSrc of loadedSources.slice()) {
+      const sid = localSrc.sourceId;
+      const remoteMeta = fbCloudDecksCache.get(sid);
+      const remoteDelAt = fbCloudDeletedMap.get(sid) || 0;
+      const localUpdatedAt = Number(localSrc.updatedAt) || 0;
+
+      if (remoteDelAt > 0) {
+        // Cloud explicitly marked this deck as deleted -> purge locally UNLESS user deliberately re-imported it AFTER deletion
+        if (localSrc.syncedToCloud || remoteDelAt >= localUpdatedAt) {
+          if (await purgeDeckFromLocalDevice(sid, remoteDelAt)) removedCount++;
+        } else {
+          await materializeSourceExhibitImages(localSrc);
+          await uploadDeckToCloud(localSrc);
+        }
+        continue;
+      }
+
+      if (!remoteMeta) {
+        if (localSrc.syncedToCloud) {
+          // Was already synced to cloud previously, and now completely purged from Firestore -> remove locally, NEVER resurrect!
+          if (await purgeDeckFromLocalDevice(sid, Date.now())) removedCount++;
+        } else {
+          // Brand-new local PDF never uploaded before -> upload to cloud
+          await materializeSourceExhibitImages(localSrc);
+          await uploadDeckToCloud(localSrc);
+        }
+        continue;
+      }
+
+      if (!localSrc.syncedToCloud && localUpdatedAt > (Number(remoteMeta.updatedAt) || 0)) {
         await materializeSourceExhibitImages(localSrc);
         await uploadDeckToCloud(localSrc);
       } else {
         localSrc.syncedToCloud = true;
-        if (remoteMeta.folder && (remoteMeta.updatedAt || 0) >= (localSrc.updatedAt || 0) && localSrc.folder !== remoteMeta.folder) {
+        if (remoteMeta.folder && (Number(remoteMeta.updatedAt) || 0) >= localUpdatedAt && localSrc.folder !== remoteMeta.folder) {
           localSrc.folder = remoteMeta.folder;
           await idbSaveDeck(localSrc).catch(() => {});
         }
       }
     }
 
+    // 1c. Download missing or newer active cloud decks
     let downloadedCount = 0;
     for (const meta of remoteDecks) {
+      const locDelTs = Number(localDeletedDecks[meta.deckId]) || 0;
+      if (locDelTs >= (Number(meta.updatedAt) || 0)) continue;
       const localIdx = loadedSources.findIndex(s => s.sourceId === meta.deckId);
-      const needDl = localIdx < 0 || ((meta.updatedAt || 0) > (loadedSources[localIdx].updatedAt || 0));
+      const needDl = localIdx < 0 || ((Number(meta.updatedAt) || 0) > (Number(loadedSources[localIdx].updatedAt) || 0));
       if (needDl) {
         const dlSrc = await downloadDeckFromCloud(meta);
         if (dlSrc) {
+          clearDeckDeletedLocal(meta.deckId);
           if (localIdx >= 0) loadedSources[localIdx] = dlSrc;
           else loadedSources.push(dlSrc);
           downloadedCount++;
@@ -19194,7 +19343,7 @@ async function fullSyncWithCloud(manualTrigger = false) {
       }
     }
 
-    if (downloadedCount > 0) {
+    if (downloadedCount > 0 || removedCount > 0) {
       rebuildDatasetFromLoadedSources(false);
     }
 
@@ -19223,7 +19372,7 @@ async function fullSyncWithCloud(manualTrigger = false) {
     // 4. Push merged state back so both devices converge identically
     await pushAllProgressToCloud(true);
 
-    if (anyProgressChanged || downloadedCount > 0 || profileChanged) {
+    if (anyProgressChanged || downloadedCount > 0 || removedCount > 0 || profileChanged) {
       saveState(true);
       renderAll(false);
     }
@@ -19235,10 +19384,13 @@ async function fullSyncWithCloud(manualTrigger = false) {
     if (document.getElementById("cloudModal").classList.contains("open")) {
       renderCloudModal();
     }
-    if (manualTrigger || downloadedCount > 0) {
+    if (manualTrigger || downloadedCount > 0 || removedCount > 0) {
+      const parts = [];
+      if (downloadedCount > 0) parts.push(`${downloadedCount}개 내려받음`);
+      if (removedCount > 0) parts.push(`삭제된 ${removedCount}개 정리됨`);
       showToast(
-        downloadedCount > 0
-          ? `클라우드에서 ${downloadedCount}개 문제집 및 풀이 기록을 동기화했습니다.`
+        parts.length > 0
+          ? `클라우드 동기화 완료 (${parts.join(" · ")})`
           : `PC · 모바일 클라우드 동기화가 완료되었습니다.`,
         "success"
       );
@@ -19272,19 +19424,26 @@ async function startCloudSyncForUser(user) {
     let folderChanged = false;
     for (const change of snap.docChanges()) {
       const d = change.doc.data();
-      if (!d || !d.deckId) continue;
-      if (change.type === "removed" || d.deleted) {
-        fbCloudDecksCache.delete(d.deckId);
-        const idx = loadedSources.findIndex(s => s.sourceId === d.deckId);
-        if (idx >= 0) {
-          loadedSources.splice(idx, 1);
-          pdfDocsById.delete(d.deckId);
-          await idbDeleteDeck(d.deckId).catch(() => {});
-          listChanged = true;
+      const deckId = (d && d.deckId) || change.doc.id;
+      if (!deckId) continue;
+      if (change.type === "removed" || (d && d.deleted)) {
+        const delTs = Math.max(Number(d && d.deletedAt) || 0, Number(d && d.updatedAt) || 0, Date.now());
+        fbCloudDecksCache.delete(deckId);
+        fbCloudDeletedMap.set(deckId, delTs);
+        const loc = loadedSources.find(s => s.sourceId === deckId);
+        if (loc && (loc.syncedToCloud || delTs >= (Number(loc.updatedAt) || 0))) {
+          if (await purgeDeckFromLocalDevice(deckId, delTs)) {
+            listChanged = true;
+          }
         }
-      } else {
-        fbCloudDecksCache.set(d.deckId, d);
-        const idx = loadedSources.findIndex(s => s.sourceId === d.deckId);
+      } else if (d) {
+        const rUp = Number(d.updatedAt) || 0;
+        const locDelTs = Number(localDeletedDecks[deckId]) || 0;
+        if (locDelTs >= rUp && locDelTs > 0) continue;
+        clearDeckDeletedLocal(deckId);
+        fbCloudDeletedMap.delete(deckId);
+        fbCloudDecksCache.set(deckId, d);
+        const idx = loadedSources.findIndex(s => s.sourceId === deckId);
         if (idx < 0) {
           const dl = await downloadDeckFromCloud(d).catch(() => null);
           if (dl) {
@@ -19294,7 +19453,7 @@ async function startCloudSyncForUser(user) {
         } else {
           const loc = loadedSources[idx];
           const remoteFolder = (d.folder || "").trim() || DEFAULT_FOLDER_NAME;
-          const remoteNewer = (d.updatedAt || 0) > (loc.updatedAt || 0);
+          const remoteNewer = rUp > (Number(loc.updatedAt) || 0);
           if (remoteNewer && Number(d.questionCount || 0) !== (loc.questions || []).length) {
             const dl = await downloadDeckFromCloud(d).catch(() => null);
             if (dl) {
@@ -19303,7 +19462,7 @@ async function startCloudSyncForUser(user) {
             }
           } else if (remoteNewer && getDeckFolder(loc) !== remoteFolder) {
             loc.folder = remoteFolder;
-            loc.updatedAt = d.updatedAt || Date.now();
+            loc.updatedAt = rUp || Date.now();
             await idbSaveDeck(loc).catch(() => {});
             folderChanged = true;
           }
@@ -19429,7 +19588,10 @@ function renderCloudModal() {
 
     const cloudList = Array.from(fbCloudDecksCache.values()).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     html += `<div>
-      <div class="diag-section-title" style="margin-bottom:8px;">내 클라우드 문제집 (${cloudList.length}개)</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+        <div class="diag-section-title" style="margin-bottom:0;">내 클라우드 문제집 (${cloudList.length}개)</div>
+        ${cloudList.length > 0 ? `<button type="button" class="btn btn-xs btn-danger-outline" id="cloudDeleteAllBtn">${UI_ICONS.trash}<span>클라우드 전체 삭제</span></button>` : ""}
+      </div>
       <div class="cloud-deck-list">
         ${cloudList.length === 0
           ? `<div class="cloud-notice-box info">아직 클라우드에 저장된 문제집이 없습니다. PDF 파일을 불러오면 자동으로 클라우드에 백업되어 다른 기기에서도 바로 열립니다.</div>`
@@ -19444,9 +19606,9 @@ function renderCloudModal() {
                 <div class="cloud-deck-btns">
                   ${isLoaded
                     ? `<span class="tag" style="color:var(--success);border-color:var(--success-border);background:var(--success-bg);">로드됨</span>`
-                    : `<button type="button" class="btn btn-xs btn-primary" data-dl-deck="${escapeHtml(d.deckId)}">⬇ 불러오기</button>`
+                    : `<button type="button" class="btn btn-xs btn-primary" data-dl-deck="${escapeHtml(d.deckId)}">불러오기</button>`
                   }
-                  <button type="button" class="btn btn-xs" style="color:var(--danger);border-color:var(--danger-border);" data-del-cloud="${escapeHtml(d.deckId)}" title="클라우드에서 삭제"></button>
+                  <button type="button" class="btn btn-xs btn-danger-outline" data-del-cloud="${escapeHtml(d.deckId)}" title="이 기기와 클라우드에서 영구 삭제">${UI_ICONS.trash}<span>삭제</span></button>
                 </div>
               </div>`;
             }).join("")
@@ -19505,12 +19667,35 @@ function renderCloudModal() {
         return;
       }
       for (const sObj of loadedSources) {
+        sObj.updatedAt = Date.now();
+        clearDeckDeletedLocal(sObj.sourceId);
         await materializeSourceExhibitImages(sObj);
         await uploadDeckToCloud(sObj);
       }
       await pushAllProgressToCloud();
       renderCloudModal();
-      showToast(`⬆ ${loadedSources.length}개 로컬 문제집을 클라우드에 업로드했습니다!`, "success");
+      showToast(`${loadedSources.length}개 로컬 문제집을 클라우드에 업로드했습니다.`, "success");
+    });
+  }
+
+  const delAllCloudBtn = document.getElementById("cloudDeleteAllBtn");
+  if (delAllCloudBtn) {
+    delAllCloudBtn.addEventListener("click", async () => {
+      const allIds = Array.from(new Set([
+        ...Array.from(fbCloudDecksCache.keys()),
+        ...loadedSources.map(s => s.sourceId)
+      ]));
+      if (allIds.length === 0) return;
+      if (!confirm(`클라우드와 연결된 모든 기기에서 문제집 ${allIds.length}개를 영구 삭제할까요?\n(PC·모바일 어느 기기에서도 다시 복구되지 않습니다.)`)) return;
+      delAllCloudBtn.disabled = true;
+      const delTs = Date.now();
+      for (const did of allIds) {
+        await purgeDeckFromLocalDevice(did, delTs);
+        await deleteDeckFromCloud(did, delTs).catch(err => console.warn("Cloud delete all err:", err));
+      }
+      rebuildDatasetFromLoadedSources(false);
+      renderCloudModal();
+      showToast(`모든 문제집(${allIds.length}개)이 클라우드와 기기에서 영구 삭제되었습니다.`, "info");
     });
   }
 
@@ -19546,16 +19731,13 @@ function renderCloudModal() {
     btn.addEventListener("click", async () => {
       const did = btn.dataset.delCloud;
       const meta = fbCloudDecksCache.get(did);
-      if (!confirm(`"${meta ? meta.fileName : did}" 문제집과 풀이 기록을 클라우드에서 영구 삭제할까요?`)) return;
-      await deleteDeckFromCloud(did);
-      const lIdx = loadedSources.findIndex(s => s.sourceId === did);
-      if (lIdx >= 0) {
-        loadedSources.splice(lIdx, 1);
-        await idbDeleteDeck(did).catch(() => {});
-        rebuildDatasetFromLoadedSources(true);
-      }
+      if (!confirm(`"${meta ? meta.fileName : did}" 문제집과 풀이 기록을 클라우드 및 연결된 모든 기기에서 영구 삭제할까요?`)) return;
+      const delTs = Date.now();
+      await purgeDeckFromLocalDevice(did, delTs);
+      await deleteDeckFromCloud(did, delTs).catch(err => console.warn("Cloud deck delete err:", err));
+      rebuildDatasetFromLoadedSources(true);
       renderCloudModal();
-      showToast("클라우드에서 문제집이 삭제되었습니다.", "info");
+      showToast("클라우드 및 모든 기기에서 문제집이 삭제되었습니다.", "info");
     });
   });
 }
@@ -19662,7 +19844,7 @@ function renderAdminModal() {
       <div style="font-size:14px;font-weight:800;color:var(--primary);">2. 배포용 파일 원클릭 내보내기 (PC · GitHub Pages · APK 공용)</div>
       <div style="font-size:12.5px;color:var(--text);line-height:1.6;">
         위에서 저장한 <code>firebaseConfig</code>가 코드에 자동 내장된 <b><code>index.html</code></b>을 생성합니다.<br>
-        • <b>일반 배포용:</b> <b>설정창·숨김 진입(1.1.1P1 5연타·단축키)이 완전히 제거</b>되어, 다른 사용자가 받아도 설정창이 전혀 보이지 않고 바로 Google 로그인만 사용합니다.<br>
+        • <b>일반 배포용:</b> <b>설정창·숨김 진입(1.1.1P2 5연타·단축키)이 완전히 제거</b>되어, 다른 사용자가 받아도 설정창이 전혀 보이지 않고 바로 Google 로그인만 사용합니다.<br>
         • 생성된 <code>index.html</code>을 GitHub <code>CBT</code> 저장소의 <b><code>app/src/main/assets/index.html</code></b>(APK용)과 루트(PC GitHub Pages용)에 올리면 끝납니다!
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px;">
@@ -20006,6 +20188,7 @@ document.getElementById("navKwFilterClearBtn")?.addEventListener("click", () => 
   state.chunkShuffleSeed = parseInt(localStorage.getItem(STORAGE_PREFIX + "chunkShuffleSeed") || "1", 10) || 1;
   loadLastStudiedLocal();
   loadResetMetaLocal();
+  loadDeletedDecksLocal();
   loadAiConfigLocal();
   loadAiKeywordsLocal();
   loadExamHistoryLocal();
